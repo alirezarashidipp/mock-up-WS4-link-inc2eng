@@ -41,12 +41,12 @@ Azure uses `EnvironmentCredential` and a bearer-token provider for Microsoft Ent
 2. `read_cases()` checks the Finding status and groups candidate rows by `incident_id`. The 76 selected incident values must agree across the candidate rows of that incident.
 3. Within each incident, group engagement rows with identical values across the 27 selected engagement fields. Keep distinct records in order of first appearance.
 4. Restore saved progress and select incidents with blank assessments.
-5. Send up to 80 distinct candidates per request. Each batch repeats the incident and field definitions and numbers its candidates from 1.
+5. Send up to 5 distinct candidates per request. Each batch repeats the incident and field definitions and numbers its candidates from 1.
 6. Check that each local candidate number appears exactly once. After the first batch, append its incident evidence rating to the system prompt and ask the model to return that rating for the remaining batches.
 7. Match each assessment by its local number to its candidate in that batch and then to the candidate's original rows.
 8. After all batches for the incident succeed, save the complete CSV snapshot before requesting the next incident.
 
-Requests run sequentially. For 100 distinct candidates, the first request carries 80 and the second carries 20. Identical engagement inputs share one assessment even when their rows are separated in the candidate file. An engagement ID repeated with different selected field values produces separate candidates. [Reader](../read_cases.py) · [Request and response mapping](../decision.py)
+Requests run sequentially. For 22 distinct candidates, the first four requests each carry five engagements and the fifth carries the remaining two. Identical engagement inputs share one assessment even when their rows are separated in the candidate file. An engagement ID repeated with different selected field values produces separate candidates. [Reader](../read_cases.py) · [Request and response mapping](../decision.py)
 
 ## What the model receives and returns
 
@@ -165,7 +165,7 @@ Pydantic checks the response structure, field types and allowed labels. The vali
 
 The other three decisions can have two empty citation lists. The code does not compare quotations with the source CSV or verify the service fit. [Response validator](../validate_response.py)
 
-All source rows and snapshots are held in memory, and each incident save rewrites the full CSV. Long source fields can still reach model context or output limits within a batch of 80. Eligible request failures can trigger an SDK retry. Semantic validation errors stop the run.
+All source rows and snapshots are held in memory, and each incident save rewrites the full CSV. Long source fields can still reach model context or output limits within a batch of five. Eligible request failures can trigger an SDK retry. Semantic validation errors stop the run.
 
 The Linking tests use synthetic CSVs and a mocked model client to exercise candidate mapping, validation, serialization and recovery. Provider compatibility requires a live request. Decision quality requires cases with reviewed reference decisions. [Linking tests](../../../tests/test_linking.py)
 

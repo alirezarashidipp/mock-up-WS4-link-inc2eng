@@ -10,7 +10,7 @@ The request JSON contains these three properties in the order shown.
 | --- | --- |
 | `incident` | A list of the 76 selected incident fields. Each entry contains its source `column_name`, English `definition` and source `value`. |
 | `field_definitions` | Its `engagement` object contains the English definitions for the 27 selected engagement columns. |
-| `engagements` | A table with one shared `columns` list and one array in `rows` per distinct candidate in this batch, up to 80. |
+| `engagements` | A table with one shared `columns` list and one array in `rows` per distinct candidate in this batch, up to 5. |
 
 The field lists in `INCIDENT_FIELDS` and `ENGAGEMENT_FIELDS` determine selection and order. The two YAML files supply the definitions for those fields. An incident field with a missing value still carries its name and definition, with `value` set to `null`. Every engagement row follows the order in `engagements.columns`, including `null` cells. [Selected fields](../fields.py) · [Request builder](../decision.py)
 
@@ -53,7 +53,7 @@ Candidate rows are grouped by the recorded `incident_id`, following the order in
 
 Within an incident, an engagement is identified by the complete tuple of its 27 selected values. Identical tuples share one candidate and one model assessment. Their original row positions are retained, and the assessment is written to every matching position. Records with the same `ENGAGEMENT_ID` but different selected values are separate candidates.
 
-Distinct engagements keep their order of first appearance. Linking sends them in batches of up to 80, repeating the same incident data in every request. Candidate numbers start at 1 in each batch. The application maps each returned `candidate_number` to a candidate within that batch and then to its original CSV rows, regardless of response order. [Grouping and duplicate handling](../read_cases.py) · [Response mapping](../validate_response.py)
+Distinct engagements keep their order of first appearance. Linking sends them in batches of up to 5, repeating the same incident data in every request. Candidate numbers start at 1 in each batch. The application maps each returned `candidate_number` to a candidate within that batch and then to its original CSV rows, regardless of response order. [Grouping and duplicate handling](../read_cases.py) · [Response mapping](../validate_response.py)
 
 For example, suppose rows 2 and 5 contain the same incident and identical engagement values, row 3 contains a different engagement for that incident, and row 4 belongs to another incident. The first incident is sent once with two candidates. Rows 2 and 5 receive the same assessment, row 3 receives the second assessment, and row 4 keeps its original position in the final CSV.
 

@@ -5,7 +5,7 @@ from .schema import LinkingDecision
 from .validate_response import assessments_by_number
 
 
-MAX_ENGAGEMENTS_PER_REQUEST = 80
+MAX_ENGAGEMENTS_PER_REQUEST = 5
 
 
 def source_value(record, field):

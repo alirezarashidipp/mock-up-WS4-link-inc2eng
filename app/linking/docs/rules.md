@@ -2,7 +2,7 @@
 
 ## Code rules
 
-- Each request contains one incident and up to 80 distinct engagement candidates.
+- Each request contains one incident and up to 5 distinct engagement candidates.
 - Each supplied `candidate_number` must appear exactly once in the response.
 - Candidate numbers run from 1 to the number of candidates in the current batch.
 - Results are mapped by candidate number regardless of response order.

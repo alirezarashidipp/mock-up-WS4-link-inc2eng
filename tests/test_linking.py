@@ -134,12 +134,13 @@ class LinkingTests(TestCase):
         })
         self.connect.assert_called_once()
 
-    def test_hundred_candidates_are_assessed_in_batches_of_eighty_and_twenty(self):
-        source = candidate_rows("001", 100)
-        source.append(source[85][:-1] + ["duplicate source row"])
+    def test_22_distinct_candidates_are_assessed_in_batches_of_five(self):
+        source = candidate_rows("001", 22)
+        source.append(source[20][:-1] + ["duplicate source row"])
         write_csv(self.input, [SOURCE_HEADERS, *source])
+        expected_batches = [(0, 5), (5, 5), (10, 5), (15, 5), (20, 2)]
         responses = []
-        for start, size in [(0, 80), (80, 20)]:
+        for start, size in expected_batches:
             batch = []
             for number in range(size, 0, -1):
                 result = assessment(number)
@@ -151,8 +152,8 @@ class LinkingTests(TestCase):
         linking.main(self.input, self.output)
 
         calls = self.client.chat.completions.parse.call_args_list
-        self.assertEqual(len(calls), 2)
-        for call, (start, size) in zip(calls, [(0, 80), (80, 20)]):
+        self.assertEqual(len(calls), len(expected_batches))
+        for call, (start, size) in zip(calls, expected_batches):
             payload = json.loads(call.kwargs["messages"][-1]["content"])
             expected = [[n, f"ENG{start + n}"] for n in range(1, size + 1)]
             self.assertEqual([row[:2] for row in payload["engagements"]["rows"]], expected)
@@ -165,22 +166,22 @@ class LinkingTests(TestCase):
         self.assertEqual({row[strength] for row in saved}, {"MODERATE"})
 
     def test_later_batch_cannot_confirm_a_link_it_reports_as_unsupported(self):
-        source = candidate_rows("001", 81)
+        source = candidate_rows("001", 6)
         write_csv(self.input, [SOURCE_HEADERS, *source])
         linked = assessment(1, "LINKED")
         linked["incident_evidence_citation"] = ["incident_description: WAN outage"]
         linked["engagement_evidence_citation"] = ["ENGAGEMENT_NAME: WAN"]
-        self.return_assessments([assessment(n) for n in range(1, 81)], [linked],
+        self.return_assessments([assessment(n) for n in range(1, 6)], [linked],
                                 incident_strengths=["STRONG", "UNSUPPORTED"])
         with self.assertRaisesRegex(ValueError, "unsupported evidence"):
             linking.main(self.input, self.output)
         self.assertEqual(read_csv(self.output)[1:], [row + [""] * len(EXPECTED_COLUMNS) for row in source])
 
     def test_failed_second_batch_leaves_whole_incident_pending_for_resume(self):
-        complete = candidate_rows("001", 80)
-        pending = candidate_rows("002", 81)
+        complete = candidate_rows("001", 5)
+        pending = candidate_rows("002", 6)
         write_csv(self.input, [SOURCE_HEADERS, *complete, *pending])
-        full_batch = [assessment(n) for n in range(1, 81)]
+        full_batch = [assessment(n) for n in range(1, 6)]
         unsupported_link = assessment(1, "LINKED")
         unsupported_link["incident_evidence_citation"] = ["incident_description: WAN outage"]
         unsupported_link["engagement_evidence_citation"] = ["ENGAGEMENT_NAME: WAN"]
@@ -192,15 +193,15 @@ class LinkingTests(TestCase):
 
         headers, *saved = read_csv(self.output)
         decision = headers.index("link_decision")
-        self.assertEqual([row[decision] for row in saved[:80]], ["NOT_LINKED"] * 80)
-        self.assertEqual(saved[80:], [row + [""] * len(EXPECTED_COLUMNS) for row in pending])
+        self.assertEqual([row[decision] for row in saved[:5]], ["NOT_LINKED"] * 5)
+        self.assertEqual(saved[5:], [row + [""] * len(EXPECTED_COLUMNS) for row in pending])
         self.assertEqual(self.client.chat.completions.parse.call_count, 3)
 
         self.return_assessments(full_batch, [assessment(1, "INSUFFICIENT_EVIDENCE")])
         linking.main(self.input, self.output)
         result = read_csv(self.output)[1:]
-        self.assertEqual(result[:80], saved[:80])
-        self.assertEqual([row[decision] for row in result[80:]], ["NOT_LINKED"] * 80 + ["INSUFFICIENT_EVIDENCE"])
+        self.assertEqual(result[:5], saved[:5])
+        self.assertEqual([row[decision] for row in result[5:]], ["NOT_LINKED"] * 5 + ["INSUFFICIENT_EVIDENCE"])
         self.assertEqual(self.client.chat.completions.parse.call_count, 5)
 
     def test_linked_accepts_empty_engagement_citations_and_blank_list_items(self):
