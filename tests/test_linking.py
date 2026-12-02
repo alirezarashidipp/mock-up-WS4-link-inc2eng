@@ -1,0 +1,398 @@
+import csv
+import json
+from contextlib import nullcontext
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+from unittest import TestCase
+from unittest.mock import Mock, patch
+
+from pydantic import ValidationError
+
+import finding
+import linking
+from app.linking.fields import ENGAGEMENT_FIELDS, INCIDENT_FIELDS
+from app.linking.schema import EngagementAssessment
+
+
+EXPECTED_COLUMNS = [
+    "incident_evidence_citation", "engagement_evidence_citation",
+    "incident_evidence_citation_strength", "engagement_evidence_citation_strength",
+    "link_rationale", "link_decision", "link_decision_confidence_reason", "link_decision_confidence",
+]
+SOURCE_HEADERS = ["incident_id", "incident_description", "ENG.ENGAGEMENT_ID", "ENGAGEMENT_NAME", "extra"]
+
+
+def write_csv(path, rows):
+    with path.open("w", encoding="utf-8-sig", newline="") as stream:
+        csv.writer(stream).writerows(rows)
+
+
+def read_csv(path):
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        return list(csv.reader(stream))
+
+
+def candidate_rows(incident_id, count):
+    return [[incident_id, "WAN outage", f"ENG{i}", "WAN", ""] for i in range(1, count + 1)]
+
+
+def assessment(number, decision="NOT_LINKED"):
+    return {
+        "candidate_number": number,
+        "incident_evidence_citation": [],
+        "engagement_evidence_citation": [],
+        "engagement_evidence_citation_strength": "WEAK",
+        "link_decision": decision,
+        "link_rationale": "The documented service scope explains the decision.",
+        "link_decision_confidence_reason": "The scope is recorded.",
+        "link_decision_confidence": "MEDIUM",
+    }
+
+
+class LinkingTests(TestCase):
+    def setUp(self):
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.input = Path(directory.name) / "candidates.csv"
+        self.output = Path(directory.name) / "links.csv"
+        self.client = Mock()
+        connection = nullcontext((self.client, "offline-model", 0.1))
+        connection_patch = patch.object(linking, "llm_connection", return_value=connection)
+        self.connect = connection_patch.start()
+        self.addCleanup(connection_patch.stop)
+
+    def return_assessments(self, *responses, incident_strengths=()):
+        responses = iter(responses)
+        strengths = iter(incident_strengths)
+
+        def parse(**request):
+            assessments = next(responses)
+            parsed = request["response_format"](
+                incident_evidence_citation_strength=next(strengths, "STRONG"), assessments=assessments
+            )
+            message = SimpleNamespace(refusal=None, parsed=parsed)
+            return SimpleNamespace(choices=[SimpleNamespace(message=message)])
+
+        self.client.chat.completions.parse.side_effect = parse
+
+    def test_reader_returns_headers_and_raw_rows(self):
+        note = "First line, with a comma\n" + "x" * 150_000
+        headers = ["reference", "note"]
+        rows = [["0007", note], [], ["0008", ""]]
+        write_csv(self.input, [headers, *rows])
+        self.assertEqual(linking.read_candidates(self.input), (headers, rows))
+
+    def test_decisions_follow_candidate_number_and_original_rows(self):
+        incident = "WAN outage at a branch. Monitoring raised an alert."
+        network = ["001", incident, "01", "WAN", "first, row"]
+        monitoring = ["001", incident, "02", "Monitoring", "first copy"]
+        regional = ["001", incident, "03", "Regional WAN", ""]
+        other = ["002", "Supplier mentioned", "04", "Other", ""]
+        source = [network, other, monitoring, [""] * len(SOURCE_HEADERS),
+                  monitoring[:-1] + ["second copy"], regional]
+        write_csv(self.input, [SOURCE_HEADERS, *source])
+        affected = assessment(1, "LINKED")
+        affected["incident_evidence_citation"] = ["incident_description: WAN outage"]
+        affected["engagement_evidence_citation"] = ["ENGAGEMENT_NAME: WAN"]
+        self.return_assessments(
+            [assessment(3, "POSSIBLY_LINKED"), assessment(2, "NOT_LINKED"), affected],
+            [assessment(1, "INSUFFICIENT_EVIDENCE")],
+        )
+
+        linking.main(self.input, self.output)
+        linking.main(self.input, self.output)
+
+        rows = read_csv(self.output)
+        self.assertEqual(rows[0], SOURCE_HEADERS + EXPECTED_COLUMNS)
+        self.assertEqual([row[:len(SOURCE_HEADERS)] for row in rows[1:]], source)
+        decision_index = rows[0].index("link_decision")
+        self.assertEqual([row[decision_index] for row in rows[1:]],
+                         ["LINKED", "INSUFFICIENT_EVIDENCE", "NOT_LINKED", "", "NOT_LINKED", "POSSIBLY_LINKED"])
+        self.assertEqual(rows[3][len(SOURCE_HEADERS):], rows[5][len(SOURCE_HEADERS):])
+        self.assertEqual(rows[4][len(SOURCE_HEADERS):], [""] * len(EXPECTED_COLUMNS))
+        calls = self.client.chat.completions.parse.call_args_list
+        self.assertEqual(len(calls), 2)
+        payload = json.loads(calls[0].kwargs["messages"][1]["content"])
+        self.assertEqual(list(payload), ["incident", "field_definitions", "engagements"])
+        definitions = linking.read_definitions()
+        source_incident = {"incident_id": "001", "incident_description": incident}
+        expected_fields = [
+            {"column_name": name, "definition": definitions["incident"][name], "value": source_incident.get(name)}
+            for name in INCIDENT_FIELDS
+        ]
+        self.assertEqual(payload["incident"], expected_fields)
+        self.assertEqual(payload["field_definitions"], {"engagement": definitions["engagement"]})
+        empty_fields = [None] * (len(ENGAGEMENT_FIELDS) - 2)
+        self.assertEqual(payload["engagements"], {
+            "columns": ["candidate_number", *ENGAGEMENT_FIELDS],
+            "rows": [
+                [1, "01", "WAN", *empty_fields],
+                [2, "02", "Monitoring", *empty_fields],
+                [3, "03", "Regional WAN", *empty_fields],
+            ],
+        })
+        self.connect.assert_called_once()
+
+    def test_22_distinct_candidates_are_assessed_in_batches_of_five(self):
+        source = candidate_rows("001", 22)
+        source.append(source[20][:-1] + ["duplicate source row"])
+        write_csv(self.input, [SOURCE_HEADERS, *source])
+        expected_batches = [(0, 5), (5, 5), (10, 5), (15, 5), (20, 2)]
+        responses = []
+        for start, size in expected_batches:
+            batch = []
+            for number in range(size, 0, -1):
+                result = assessment(number)
+                result["link_rationale"] = f"Assessed ENG{start + number}."
+                batch.append(result)
+            responses.append(batch)
+        self.return_assessments(*responses, incident_strengths=["MODERATE", "WEAK"])
+
+        linking.main(self.input, self.output)
+
+        calls = self.client.chat.completions.parse.call_args_list
+        self.assertEqual(len(calls), len(expected_batches))
+        for call, (start, size) in zip(calls, expected_batches):
+            payload = json.loads(call.kwargs["messages"][-1]["content"])
+            expected = [[n, f"ENG{start + n}"] for n in range(1, size + 1)]
+            self.assertEqual([row[:2] for row in payload["engagements"]["rows"]], expected)
+
+        headers, *saved = read_csv(self.output)
+        self.assertEqual([row[:len(SOURCE_HEADERS)] for row in saved], source)
+        rationale = headers.index("link_rationale")
+        self.assertEqual([row[rationale] for row in saved], [f"Assessed {row[2]}." for row in source])
+        strength = headers.index("incident_evidence_citation_strength")
+        self.assertEqual({row[strength] for row in saved}, {"MODERATE"})
+
+    def test_later_batch_cannot_confirm_a_link_it_reports_as_unsupported(self):
+        source = candidate_rows("001", 6)
+        write_csv(self.input, [SOURCE_HEADERS, *source])
+        linked = assessment(1, "LINKED")
+        linked["incident_evidence_citation"] = ["incident_description: WAN outage"]
+        linked["engagement_evidence_citation"] = ["ENGAGEMENT_NAME: WAN"]
+        self.return_assessments([assessment(n) for n in range(1, 6)], [linked],
+                                incident_strengths=["STRONG", "UNSUPPORTED"])
+        with self.assertRaisesRegex(ValueError, "unsupported evidence"):
+            linking.main(self.input, self.output)
+        self.assertEqual(read_csv(self.output)[1:], [row + [""] * len(EXPECTED_COLUMNS) for row in source])
+
+    def test_failed_second_batch_leaves_whole_incident_pending_for_resume(self):
+        complete = candidate_rows("001", 5)
+        pending = candidate_rows("002", 6)
+        write_csv(self.input, [SOURCE_HEADERS, *complete, *pending])
+        full_batch = [assessment(n) for n in range(1, 6)]
+        unsupported_link = assessment(1, "LINKED")
+        unsupported_link["incident_evidence_citation"] = ["incident_description: WAN outage"]
+        unsupported_link["engagement_evidence_citation"] = ["ENGAGEMENT_NAME: WAN"]
+        self.return_assessments(full_batch, full_batch, [unsupported_link],
+                                incident_strengths=["STRONG", "UNSUPPORTED", "STRONG"])
+
+        with self.assertRaisesRegex(ValueError, "unsupported evidence"):
+            linking.main(self.input, self.output)
+
+        headers, *saved = read_csv(self.output)
+        decision = headers.index("link_decision")
+        self.assertEqual([row[decision] for row in saved[:5]], ["NOT_LINKED"] * 5)
+        self.assertEqual(saved[5:], [row + [""] * len(EXPECTED_COLUMNS) for row in pending])
+        self.assertEqual(self.client.chat.completions.parse.call_count, 3)
+
+        self.return_assessments(full_batch, [assessment(1, "INSUFFICIENT_EVIDENCE")])
+        linking.main(self.input, self.output)
+        result = read_csv(self.output)[1:]
+        self.assertEqual(result[:5], saved[:5])
+        self.assertEqual([row[decision] for row in result[5:]], ["NOT_LINKED"] * 5 + ["INSUFFICIENT_EVIDENCE"])
+        self.assertEqual(self.client.chat.completions.parse.call_count, 5)
+
+    def test_linked_accepts_empty_engagement_citations_and_blank_list_items(self):
+        write_csv(self.input, [SOURCE_HEADERS, *candidate_rows("001", 2)])
+        first = assessment(1, "LINKED")
+        first["incident_evidence_citation"] = ["incident_description: WAN outage"]
+        second = assessment(2, "LINKED")
+        second["incident_evidence_citation"] = [" ", "incident_description: WAN outage"]
+        second["engagement_evidence_citation"] = ["ENGAGEMENT_NAME: WAN", ""]
+        self.return_assessments([first, second])
+
+        linking.main(self.input, self.output)
+
+        headers, *rows = read_csv(self.output)
+        self.assertEqual([row[headers.index("link_decision")] for row in rows], ["LINKED", "LINKED"])
+        self.assertEqual(rows[0][headers.index("engagement_evidence_citation")], "[]")
+
+    def test_linked_without_incident_evidence_stops_only_the_current_incident(self):
+        first = ["001", "Supplier mentioned", "01", "Support", ""]
+        second = ["002", "WAN outage", "02", "Monitoring", ""]
+        write_csv(self.input, [SOURCE_HEADERS, first, second])
+        unsupported_link = assessment(1, "LINKED")
+        unsupported_link["engagement_evidence_citation"] = ["ENGAGEMENT_NAME: Monitoring"]
+        self.return_assessments([assessment(1, "INSUFFICIENT_EVIDENCE")], [unsupported_link])
+        with self.assertRaisesRegex(ValueError, "LINKED candidate 1 needs an incident citation"):
+            linking.main(self.input, self.output)
+        saved = read_csv(self.output)
+        self.assertEqual(saved[1][saved[0].index("link_decision")], "INSUFFICIENT_EVIDENCE")
+        self.assertEqual(saved[2][len(SOURCE_HEADERS):], [""] * len(EXPECTED_COLUMNS))
+
+        self.return_assessments([assessment(1)])
+        linking.main(self.input, self.output)
+        call = self.client.chat.completions.parse.call_args
+        payload = json.loads(call.kwargs["messages"][1]["content"])
+        values = {field["column_name"]: field["value"] for field in payload["incident"]}
+        self.assertEqual(values["incident_id"], "002")
+        self.assertEqual(self.client.chat.completions.parse.call_count, 3)
+
+    def test_model_schema_accepts_the_current_fields_only(self):
+        record = assessment(1)
+        self.assertEqual(EngagementAssessment(**record).model_dump(), record)
+        self.assertEqual(set(EngagementAssessment.model_json_schema()["properties"]), set(record))
+        with self.assertRaises(ValidationError):
+            EngagementAssessment(**record, extra_field="unexpected")
+
+    def test_resume_requests_only_the_pending_incident(self):
+        done = ["001", "WAN outage", "01", "WAN", ""]
+        pending = ["002", "Supplier mentioned", "02", "Support", ""]
+        write_csv(self.input, [SOURCE_HEADERS, done, pending])
+        previous = ["[]", "[]", "WEAK", "WEAK", "Earlier rationale", "POSSIBLY_LINKED", "Unclear", "LOW"]
+        write_csv(self.output, [SOURCE_HEADERS + EXPECTED_COLUMNS, done + previous,
+                                pending + [""] * len(EXPECTED_COLUMNS)])
+        self.return_assessments([assessment(1, "INSUFFICIENT_EVIDENCE")])
+
+        linking.main(self.input, self.output)
+        linking.main(self.input, self.output)
+
+        request = self.client.chat.completions.parse
+        request.assert_called_once()
+        payload = json.loads(request.call_args.kwargs["messages"][1]["content"])
+        values = {field["column_name"]: field["value"] for field in payload["incident"]}
+        self.assertEqual(values["incident_id"], "002")
+        headers, first, second = read_csv(self.output)
+        self.assertEqual(headers, SOURCE_HEADERS + EXPECTED_COLUMNS)
+        self.assertEqual(first, done + previous)
+        self.assertEqual(second[headers.index("link_decision")], "INSUFFICIENT_EVIDENCE")
+
+    def test_empty_input(self):
+        write_csv(self.input, [SOURCE_HEADERS])
+        linking.main(self.input, self.output)
+        self.assertEqual(read_csv(self.output), [SOURCE_HEADERS + EXPECTED_COLUMNS])
+        self.connect.assert_not_called()
+
+    def test_finding_status_rows_keep_their_positions_and_only_matches_reach_the_model(self):
+        input_dir = self.input.parent
+        write_csv(input_dir / "CLASSIFIED_INCIDENTS.csv", [
+            ["incident_id", "class", "classified_supplier_name", "ENGAGEMENT_ID"],
+            ["001", "SUPPLIER", "Unlisted", "original incident value"],
+            ["002", "SUPPLIER", "Acme", ""], ["003", "SUPPLIER", "Solutions Ltd", ""],
+        ])
+        write_csv(input_dir / "ENG_ALL.csv", [
+            ["ENGAGEMENT_ID", "THIRD_PARTY_NAME", "finding_status", "CONTRACT_ID",
+             "CONSUMING_LEGAL_ENTITY_CODE_LIST", "MANAGING_BGI_L3_ID"],
+            ["01", "Acme", "source value", "0007", "LE01, LE02", "original BGI ID"],
+        ])
+        finding.main(input_dir, self.input)
+        headers, *source = read_csv(self.input)
+        self.assertEqual([row[headers.index("finding_status")] for row in source],
+                         ["NO_MATCH", "MATCHED", "INVALID_NAME"])
+        self.assertEqual(source[1][headers.index("ENG.finding_status")], "source value")
+        self.return_assessments([assessment(1)])
+        linking.main(self.input, self.output)
+        linking.main(self.input, self.output)
+
+        result_header, before, assessed, after = read_csv(self.output)
+        self.assertEqual(result_header, headers + EXPECTED_COLUMNS)
+        self.assertEqual(before, source[0] + [""] * len(EXPECTED_COLUMNS))
+        self.assertEqual(after, source[2] + [""] * len(EXPECTED_COLUMNS))
+        self.assertEqual(assessed[:len(headers)], source[1])
+        self.assertEqual(assessed[result_header.index("link_decision")], "NOT_LINKED")
+        request = self.client.chat.completions.parse
+        request.assert_called_once()
+        payload = json.loads(request.call_args.kwargs["messages"][1]["content"])
+        table = payload["engagements"]
+        self.assertEqual(len(table["rows"]), 1)
+        sent = dict(zip(table["columns"], table["rows"][0]))
+        self.assertEqual(sent["ENGAGEMENT_ID"], "01")
+        self.assertEqual(sent["CONTRACT_ID"], "0007")
+        self.assertEqual(sent["CONSUMING_LEGAL_ENTITY_CODE_LIST"], "LE01, LE02")
+        self.assertNotIn("MANAGING_BGI_L3_ID", sent)
+        self.assertEqual(payload["field_definitions"]["engagement"]["CONTRACT_ID"],
+                         "Unique identifier for the related contract.")
+
+    def test_only_incident_status_rows_need_no_model_connection(self):
+        headers = SOURCE_HEADERS + ["retrieval outcome"]
+        source = [["001", "", "", "", "", "NO_MATCH"], ["002", "", "", "", "", "INVALID_NAME"]]
+        write_csv(self.input, [headers, *source])
+        linking.main(self.input, self.output, finding_status_column="retrieval outcome")
+        self.assertEqual(read_csv(self.output), [
+            headers + EXPECTED_COLUMNS, *[row + [""] * len(EXPECTED_COLUMNS) for row in source],
+        ])
+        self.connect.assert_not_called()
+
+    def test_matched_row_still_requires_an_engagement_id(self):
+        headers = SOURCE_HEADERS + ["finding_status"]
+        write_csv(self.input, [headers, ["001", "WAN outage", "", "", "", "MATCHED"]])
+        with self.assertRaisesRegex(ValueError, "ENGAGEMENT_ID"):
+            linking.main(self.input, self.output)
+        self.connect.assert_not_called()
+
+    def test_physical_blank_lines_keep_their_positions_on_resume(self):
+        record = ["001", "Supplier mentioned", "01", "Service", ""]
+        write_csv(self.input, [SOURCE_HEADERS, [], record, []])
+        self.return_assessments([assessment(1, "INSUFFICIENT_EVIDENCE")])
+        linking.main(self.input, self.output)
+        linking.main(self.input, self.output)
+        headers, before, assessed, after = read_csv(self.output)
+        self.assertEqual(before, [""] * len(headers))
+        self.assertEqual(after, before)
+        self.assertEqual(assessed[:len(SOURCE_HEADERS)], record)
+        self.client.chat.completions.parse.assert_called_once()
+
+    def test_assessment_columns_are_reserved(self):
+        write_csv(self.input, [SOURCE_HEADERS + ["link_decision"]])
+        with self.assertRaisesRegex(ValueError, "linking output column"):
+            linking.main(self.input, self.output)
+        self.assertFalse(self.output.exists())
+
+    def test_invalid_candidate_numbers_leave_the_whole_incident_pending(self):
+        source = [["001", "WAN outage", "01", "WAN", ""], ["001", "WAN outage", "02", "Monitoring", ""]]
+        write_csv(self.input, [SOURCE_HEADERS, *source])
+        for numbers in ([1], [1, 1], [1, 3]):
+            with self.subTest(numbers=numbers):
+                self.return_assessments([assessment(number) for number in numbers])
+                with self.assertRaisesRegex(ValueError, "candidate"):
+                    linking.main(self.input, self.output)
+                self.assertEqual(read_csv(self.output)[1:], [row + [""] * len(EXPECTED_COLUMNS) for row in source])
+
+    def test_resume_rejects_an_unexpected_header_before_writing(self):
+        write_csv(self.input, [SOURCE_HEADERS])
+        original = [SOURCE_HEADERS + EXPECTED_COLUMNS + ["unexpected_column"]]
+        write_csv(self.output, original)
+        with self.assertRaisesRegex(ValueError, "different headers"):
+            linking.main(self.input, self.output)
+        self.assertEqual(read_csv(self.output), original)
+        self.connect.assert_not_called()
+
+    def test_completed_pending_snapshot_is_recovered_before_a_request(self):
+        source = ["001", "WAN outage", "01", "WAN", ""]
+        write_csv(self.input, [SOURCE_HEADERS, source])
+        columns = SOURCE_HEADERS + EXPECTED_COLUMNS
+        completed = ["[]", "[]", "STRONG", "WEAK", "Limited scope", "NOT_LINKED", "Unclear", "LOW"]
+        pending = self.output.with_suffix(".csv.pending")
+        write_csv(self.output, [columns, source + [""] * len(EXPECTED_COLUMNS)])
+        write_csv(pending, [columns, source + completed])
+        linking.main(self.input, self.output)
+        self.assertEqual(read_csv(self.output), [columns, source + completed])
+        self.assertFalse(pending.exists())
+        self.connect.assert_not_called()
+
+    def test_invalid_pending_decision_preserves_the_existing_output(self):
+        source = ["001", "WAN outage", "01", "WAN", ""]
+        write_csv(self.input, [SOURCE_HEADERS, source])
+        columns = SOURCE_HEADERS + EXPECTED_COLUMNS
+        original = [columns, source + [""] * len(EXPECTED_COLUMNS)]
+        write_csv(self.output, original)
+        invalid = ["[]", "[]", "STRONG", "WEAK", "Limited scope", "typo", "Unclear", "LOW"]
+        pending = self.output.with_suffix(".csv.pending")
+        write_csv(pending, [columns, source + invalid])
+        with self.assertRaisesRegex(ValueError, "Invalid saved decision"):
+            linking.main(self.input, self.output)
+        self.assertEqual(read_csv(self.output), original)
+        self.assertTrue(pending.exists())
+        self.connect.assert_not_called()

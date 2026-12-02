@@ -1,9 +1,9 @@
-def select_incidents(rows):
+def select_incidents(rows, classification_column, supplier_column):
     selected = []
     for row in rows:
-        if row["class"] != "SUPPLIER":
+        if row[classification_column] != "SUPPLIER":
             continue
-        supplier_name = row["classified_supplier_name"]
-        if supplier_name and supplier_name.strip():
+        supplier_name = (row[supplier_column] or "").strip()
+        if supplier_name and supplier_name.casefold() != "unknown":
             selected.append(row)
     return selected

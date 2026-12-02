@@ -1,10 +1,13 @@
-def clean_suppliers(rows):
+from .clean_names import clean_name
+
+
+def clean_suppliers(rows, search_columns):
     suppliers = []
     for row in rows:
         names = {}
-        for column in ("THIRD_PARTY_NORMALISED_NAME", "THIRD_PARTY_NAME"):
-            value = row[column]
-            text = "" if value is None else str(value)
-            names[column] = "".join(text.lower().split())
+        for column in search_columns:
+            name = clean_name(row.get(column))
+            if name:
+                names[column] = (name, name.replace(" ", ""))
         suppliers.append((row, names))
     return suppliers

@@ -1,2 +1,5 @@
-gcp: Google Cloud Platform
-azure: Microsoft
+gcp: google
+azure: microsoft
+bt: british telecom
+successfactors: sap
+amazon web services: aws

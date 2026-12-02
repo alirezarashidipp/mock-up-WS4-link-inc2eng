@@ -32,14 +32,14 @@
   <ol>
     <li>
       <h2>Select supplier incidents</h2>
-      <p>Read <code>CLASSIFIED_INCIDENTS.csv</code>. Keep rows whose class is exactly <code>SUPPLIER</code> and whose classified supplier name contains text.</p>
+      <p>Read <code>CLASSIFIED_INCIDENTS.csv</code>. Select rows whose class is exactly <code>SUPPLIER</code>. Skip blank supplier names and the whole value <code>Unknown</code>, ignoring surrounding whitespace and case in the name check.</p>
       <p class="example">Example incident name &nbsp; <code>The Azure-Solutions (Ltd.)</code></p>
     </li>
     <li>
       <h2>Clean the incident name</h2>
-      <p>Lowercase the text and replace configured <strong>special characters</strong>, such as hyphens and parentheses, with spaces. This keeps adjacent words separate.</p>
-      <p>Remove whole words in the <strong>stop-word list</strong>, such as <code>the</code> and <code>solutions</code>, and <strong>legal terms</strong>, such as <code>Ltd.</code> and <code>Inc.</code>. Skip names that become empty.</p>
-      <p class="example"><code>The Azure-Solutions (Ltd.)</code> → <code>the azure solutions ltd.</code> → <strong>azure</strong></p>
+      <p>Lowercase the text, delete periods, treat ampersands as <code>and</code> and replace configured separators such as hyphens and parentheses with spaces. Keep digits.</p>
+      <p>Remove whole words in the stop-word list, such as <code>the</code> and <code>solutions</code>, and legal terms such as <code>ltd</code> and <code>inc</code>. A selected incident with an empty search name is recorded as <code>INVALID_NAME</code> in the results CSV.</p>
+      <p class="example"><code>The Azure-Solutions (Ltd.)</code> → <code>the azure solutions ltd</code> → <strong>azure</strong></p>
     </li>
     <li>
       <h2>Apply a whole-name YAML alias</h2>
@@ -47,21 +47,22 @@
       <p class="example">YAML entry &nbsp; <code>azure: Microsoft</code><br>Search name &nbsp; <strong>microsoft</strong></p>
     </li>
     <li>
-      <h2>Compare the two engagement name fields</h2>
-      <p>Read <code>ENG_ALL.csv</code> or <code>ENG_ALL.xlsx</code>. For each incident–engagement pair, compare lowercase names without whitespace. Try equality first, then look for the search name inside either engagement name field. If both checks fail, try fuzzy matching.</p>
-      <p class="example"><code>microsoft</code> against <code>Microsoft</code> → <strong>EXACT</strong><br>Against <code>Microsoft UK Ltd</code>, if neither field is an exact match → <strong>PARTIAL</strong></p>
+      <h2>Compare the configured engagement fields</h2>
+      <p>Read <code>ENG_ALL.csv</code>. Clean each available field listed in <code>engagement.search_columns_eng</code> and compare it with the incident search name. Each matching field supplies its strongest result to deduplication.</p>
+      <p class="example"><code>microsoft</code> against <code>Microsoft</code> → <strong>EXACT</strong><br>Against <code>Microsoft UK Ltd</code> → <strong>SUBSTRING</strong></p>
+      <p>For a search name of one to four characters after alias replacement and space removal, a substring must match a whole word. For example, <code>ICE</code> matches <code>ICE Data Services</code> and skips <code>Office Supplies</code>.</p>
     </li>
     <li>
       <h2>Recover spelling errors with fuzzy matching</h2>
       <p>The Python library <code>fuzzy-match==0.0.1</code> provides <strong>Levenshtein similarity</strong>. It scores how many character insertions, deletions or substitutions separate two names, relative to the longer name. This gives a repeatable way to catch typos.</p>
-      <p>For a search name of at least <strong>5 characters</strong>, Finding compares it with adjacent whole words in the engagement field. A score of <strong>0.72 or higher</strong> qualifies.</p>
-      <p class="example">Separate typo example &nbsp; <code>Microsfot</code> against the first word of <code>Microsoft Ltd</code> → two edits in nine letters → <strong>0.778 · PARTIAL</strong></p>
+      <p>For a search name of at least <strong>5 characters</strong>, Finding compares it with adjacent whole words in the engagement field. A score of <strong>50% or higher</strong> qualifies.</p>
+      <p class="example"><code>Microsfot</code> against cleaned <code>Microsoft Ltd</code> → two edits in nine letters → <strong>0.778 · FUZZY</strong></p>
       <p>A lower threshold catches more typos but can also admit unrelated suppliers with similar names. A higher threshold can miss genuine spelling variants.</p>
     </li>
     <li>
-      <h2>Save the candidates</h2>
-      <p><code>engagement_candidates.csv</code> contains one row per matching pair. It preserves both source records and adds the search name, matched column, match type and original matched value. An incident with no matches contributes no rows.</p>
-      <p class="example">Three matching engagement records → three candidate rows. Linking then assesses which services were involved.</p>
+      <h2>Save all Finding results</h2>
+      <p><code>engagement_candidates.csv</code> contains one <code>MATCHED</code> row per incident and matching engagement ID. The strongest method wins, with the first source record winning a tie. A selected incident with zero candidates gets one row with empty engagement fields. Its status is <code>NO_MATCH</code> for a usable name or <code>INVALID_NAME</code> for an empty search name.</p>
+      <p class="example">If one incident matches three engagements and another matches none, the CSV has four rows. Linking assesses the three matched rows.</p>
     </li>
   </ol>
   <a href="matching.html">Explore 12 worked matching examples →</a>

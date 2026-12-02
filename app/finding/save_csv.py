@@ -1,8 +1,9 @@
 import csv
 
 
-def candidate_headers(incident_headers, supplier_headers):
-    details = ["standardised_supplier_name", "matched_supplier_column", "match_type", "found_name_in_source"]
+def candidate_headers(incident_headers, supplier_headers, fields):
+    details = [fields["search_name"], fields["source_field"], fields["method"],
+               fields["source_value"], fields["status"]]
     headers = list(incident_headers)
     for column in supplier_headers:
         label = column
@@ -15,8 +16,8 @@ def candidate_headers(incident_headers, supplier_headers):
     return headers
 
 
-def save_candidates(path, incident_headers, supplier_headers, candidates):
-    headers = candidate_headers(incident_headers, supplier_headers)
+def save_candidates(path, incident_headers, supplier_headers, candidates, fields):
+    headers = candidate_headers(incident_headers, supplier_headers, fields)
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8-sig", newline="") as stream:
         writer = csv.writer(stream)

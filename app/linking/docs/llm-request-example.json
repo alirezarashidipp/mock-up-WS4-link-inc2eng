@@ -1,0 +1,37 @@
+{
+  "incident": [
+    {
+      "column_name": "incident_id",
+      "definition": "Unique identifier of the incident, preserved locally to associate its original source data with its classification result.",
+      "value": "inc2"
+    },
+    {
+      "column_name": "incident_description",
+      "definition": "A detailed incident narrative describing symptoms, timing, impact, and investigation context.",
+      "value": "Shops received timeouts from the card authorisation gateway between 09:10 and 09:25. Payments resumed after the gateway restarted."
+    },
+    {
+      "column_name": "incident_impacted_business_service_name",
+      "definition": "The business service recorded as affected by the incident.",
+      "value": "Retail card payments"
+    }
+  ],
+  "field_definitions": {
+    "engagement": {
+      "ENGAGEMENT_ID": "Unique identifier for the third-party engagement record.",
+      "ENGAGEMENT_NAME": "Name of the engagement, service, system or supplier arrangement.",
+      "ENGAGEMENT_DESCRIPTION_TEXT": "Free-text description of the service, system, product or business purpose.",
+      "THIRD_PARTY_NAME": "Supplier name recorded in the source system.",
+      "SERVICE_CATEGORY_L1_NAME": "Highest-level service category."
+    }
+  },
+  "engagements": {
+    "columns": ["candidate_number", "ENGAGEMENT_ID", "ENGAGEMENT_NAME", "ENGAGEMENT_DESCRIPTION_TEXT", "THIRD_PARTY_NAME", "SERVICE_CATEGORY_L1_NAME"],
+    "rows": [
+      [1, "ENG1", "Card payment processing", "Operates the retail card authorisation gateway.", "Example Services Ltd", "Payment processing"],
+      [2, "ENG2", "Payroll processing", "Calculates salaries and prepares monthly payroll files.", "Example Services Ltd", "Payroll"],
+      [3, "ENG3", "Office network support", "Maintains Wi-Fi and switches in head office buildings.", "Example Services Ltd", "Network support"],
+      [4, "ENG4", "Card settlement reporting", "Produces overnight reports on settled card transactions.", "Example Services Ltd", "Financial reporting"]
+    ]
+  }
+}

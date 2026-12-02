@@ -1,49 +1,9 @@
-STOP_WORDS = {
-    "a", "an", "and", "of", "on", "the",
-    "holding", "holdings", "llm", "partners", "solutions",
-}
-
-LEGAL_SUFFIXES = {
-    "company", "corp", "corporation", "inc", "incorporated",
-    "limited", "llc", "llp", "ltd", "plc",
-}
-
-SPECIAL_CHARACTERS = [
-    ";", ",", ":", "؛", "،",
-    "(", ")", "[", "]", "{", "}",
-    "-", "–", "—", "_",
-    "/", "\\", "|",
-    '"', "“", "”",
-]
+from .clean_names import clean_name
 
 
-def remove_symbols(name):
-    for symbol in SPECIAL_CHARACTERS:
-        name = name.replace(symbol, " ")
-    return name
-
-
-def remove_words(name):
-    kept_words = []
-    for word in name.split():
-        if word in STOP_WORDS or word.rstrip(".") in LEGAL_SUFFIXES:
-            continue
-        kept_words.append(word)
-    return " ".join(kept_words)
-
-
-def clean_name(value):
-    if value is None:
-        return ""
-    name = str(value).lower()
-    name = remove_symbols(name)
-    return remove_words(name)
-
-
-def clean_incidents(rows):
+def clean_incidents(rows, supplier_column):
     incidents = []
     for row in rows:
-        name = clean_name(row["classified_supplier_name"])
-        if name:
-            incidents.append((row, name))
+        name = clean_name(row[supplier_column])
+        incidents.append((row, name))
     return incidents

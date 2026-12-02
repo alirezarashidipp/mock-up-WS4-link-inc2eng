@@ -1,50 +1,65 @@
 # Linking input contract and field reference
 
-Linking reads `data/output/engagement_candidates.csv`. This candidate file supplies the incident and engagement records for every model request. The project-root `linking.py` groups rows and preserves their positions for output. [Entry point](../../../linking.py) · [Candidate file reader](../read_cases.py) · [Linking guide](README.md)
+Linking reads `data/output/engagement_candidates.csv`. The entry point calls `read_candidates()` to get the headers and raw rows, then `read_cases()` to check and group them while retaining their source positions. [Entry point](../../../linking.py) · [Candidate file reader](../read_cases.py) · [Linking guide](README.md)
 
-## From candidate file rows to one request
+## From candidate file rows to a model request
 
-One request contains three JSON properties.
+The request JSON contains these three properties in the order shown.
 
 | Property | Content |
 | --- | --- |
-| `field_definitions` | English definitions for the 76 selected incident fields and 22 selected engagement fields. |
-| `incident` | One incident object with all 76 keys listed below. |
-| `engagements` | All distinct engagement records for that incident, each with the 22 selected source keys plus a local `candidate_number`. |
+| `incident` | A list of the 76 selected incident fields. Each entry contains its source `column_name`, English `definition` and source `value`. |
+| `field_definitions` | Its `engagement` object contains the English definitions for the 27 selected engagement columns. |
+| `engagements` | A table with one shared `columns` list and one array in `rows` per distinct candidate in this batch, up to 5. |
 
-The exact field lists live in `INCIDENT_FIELDS` and `ENGAGEMENT_FIELDS`. They determine selection and order. The request builder adds every selected key, including those whose value is `null`. Definitions are selected for these same fields from the two YAML files. [Selected fields](../fields.py) · [Request builder](../decision.py)
+The field lists in `INCIDENT_FIELDS` and `ENGAGEMENT_FIELDS` determine selection and order. The two YAML files supply the definitions for those fields. An incident field with a missing value still carries its name and definition, with `value` set to `null`. Every engagement row follows the order in `engagements.columns`, including `null` cells. [Selected fields](../fields.py) · [Request builder](../decision.py)
 
-`ENGAGEMENT_ID`, `THIRD_PARTY_ID`, `COUPA_THIRD_PARTY_ID` and the selected BGI IDs are included in the model input. The model returns the supplied `candidate_number` to identify each assessment. The application uses that number to attach the result to the corresponding source rows.
+This example shows the first three columns of the `engagements` table for one incident.
+
+```json
+{
+  "columns": ["candidate_number", "ENGAGEMENT_ID", "ENGAGEMENT_NAME"],
+  "rows": [
+    [1, "ENG1", "Card payment processing"],
+    [2, "ENG2", "Payroll processing"],
+    [3, "ENG3", "Office network support"]
+  ]
+}
+```
+
+`ENGAGEMENT_ID`, `THIRD_PARTY_ID`, `COUPA_THIRD_PARTY_ID` and `CONTRACT_ID` are included in the model input. The model returns the supplied `candidate_number` to identify each assessment. The application uses that number to attach the result to the corresponding source rows.
 
 ## Candidate file requirements
 
 | Requirement | Current handling |
 | --- | --- |
-| First row contains headers | Headers must be nonempty and unique after the reader converts them to text. |
-| `incident_id` header | Required. Each populated source row must have a nonblank value. |
-| `ENGAGEMENT_ID` or `ENG.ENGAGEMENT_ID` header | Required. Each populated source row must have a nonblank value in the selected engagement ID column. |
+| First row contains headers | The CSV reader uses header names exactly as read. Empty or repeated names raise an error. |
+| `incident_id` header | Required. Each candidate sent for assessment must have a nonblank value. |
+| `ENGAGEMENT_ID` or `ENG.ENGAGEMENT_ID` header | Required. A matched row must have a nonblank engagement ID. An incident-only row must have an empty engagement ID. |
+| `finding_status` | `MATCHED` rows are candidates. `NO_MATCH` and `INVALID_NAME` rows keep their original positions and receive no assessment. A missing status column supports older candidate-only files. |
 | Additional selected fields | A missing column contributes `null` to the request for that field. |
-| Linking output columns in the input | The reader rejects an input header that already equals one of the eight assessment column names. |
-| Empty rows | A row containing only empty strings or empty cells is skipped for model processing and retained in the source-position CSV output. |
+| Linking output columns in the input | `read_cases()` reserves the eight assessment column names for the output. |
+| Row width | Every row with cells must have exactly as many cells as the header, even if they are all empty. A shorter or longer row raises an error. |
+| Empty rows | A physical blank line or a full-width row of empty cells keeps its position in the output and receives no assessment. |
 | Header-only candidate file | Produces a header-only CSV and makes zero model requests when the required headers are present. |
 
-Header names and identifiers are used as recorded. The linking reader performs no supplier-name cleaning or alias replacement. The field names below are case-sensitive. [Input reader and checks](../../../linking.py)
+Header names and identifiers are used as recorded. If Finding uses a custom status header, pass its name as `finding_status_column` to `linking.main()`. The linking reader performs no supplier-name cleaning or alias replacement. The field names below are case-sensitive. [Input reader and checks](../read_cases.py)
 
 When a supplier header collides with an incident header or a Finding detail column, Finding prefixes the supplier header with `ENG.`. For every selected engagement field, Linking first checks for `ENG.<field>` and uses that header when present. Otherwise it uses the unprefixed field. The model receives the canonical name, such as `ENGAGEMENT_NAME`, even when the candidate file column is `ENG.ENGAGEMENT_NAME`. [Finding output headers](../../finding/save_csv.py) · [Engagement column selection](../read_cases.py)
 
 ## Grouping, duplicates and source positions
 
-Rows are grouped by the recorded `incident_id`, following the order in which incidents first appear. All 76 selected incident values must agree across that incident's rows. A difference raises an error before model processing. This comparison occurs before whitespace-only values are converted to `null`, so an empty cell and a whitespace string in otherwise repeated incident data can trigger a mismatch.
+Candidate rows are grouped by the recorded `incident_id`, following the order in which matched incidents first appear. All 76 selected incident values must agree across that incident's candidate rows. A difference raises an error before model processing. This comparison occurs before whitespace-only values are converted to `null`, so an empty cell and a whitespace string in otherwise repeated incident data can trigger a mismatch.
 
-Within an incident, an engagement is identified by the complete tuple of its 22 selected values. Identical tuples share one candidate and one model assessment. Their original row positions are retained, and the assessment is written to every matching position. Records with the same `ENGAGEMENT_ID` but different selected values are separate candidates.
+Within an incident, an engagement is identified by the complete tuple of its 27 selected values. Identical tuples share one candidate and one model assessment. Their original row positions are retained, and the assessment is written to every matching position. Records with the same `ENGAGEMENT_ID` but different selected values are separate candidates.
 
-Candidate numbers start at 1 for each incident and follow first appearance of each distinct engagement tuple. The returned assessment order can vary because the application maps results by `candidate_number`. [Grouping and duplicate handling](../read_cases.py) · [Response mapping](../decision.py)
+Distinct engagements keep their order of first appearance. Linking sends them in batches of up to 5, repeating the same incident data in every request. Candidate numbers start at 1 in each batch. The application maps each returned `candidate_number` to a candidate within that batch and then to its original CSV rows, regardless of response order. [Grouping and duplicate handling](../read_cases.py) · [Response mapping](../validate_response.py)
 
 For example, suppose rows 2 and 5 contain the same incident and identical engagement values, row 3 contains a different engagement for that incident, and row 4 belongs to another incident. The first incident is sent once with two candidates. Rows 2 and 5 receive the same assessment, row 3 receives the second assessment, and row 4 keeps its original position in the final CSV.
 
 ## Values sent to the model
 
-Missing cells, absent optional columns and strings containing only whitespace become JSON `null`. Nonblank source strings keep their original content. CSV fields, including identifiers with leading zeros, are read as text.
+An empty cell, a whitespace-only value or an absent optional column becomes JSON `null`. Nonblank source strings keep their original content. CSV fields, including identifiers with leading zeros, are read as text.
 
 The request includes `classified_supplier_name` and Finding's `standardised_supplier_name` as supplier selection context. The CSV also retains `class`, `matched_supplier_column`, `match_type` and `found_name_in_source` from the candidate file.
 
@@ -135,29 +150,34 @@ These 76 definitions reproduce the selected entries in the incident YAML. The wo
 
 ## Engagement fields
 
-Each candidate contains these 22 source fields, followed by the local `candidate_number`. Definitions reproduce the selected entries in the engagement YAML. [Engagement definitions](../../../config/engagement_columns.yml)
+Each candidate row starts with its local `candidate_number`, followed by the values of these 27 source fields in the order shown. Definitions reproduce the selected entries in the engagement YAML. [Engagement definitions](../../../config/engagement_columns.yml)
 
 | Field | Definition |
 | --- | --- |
-| `ENGAGEMENT_ID` | Identifier assigned to the engagement. |
-| `ENGAGEMENT_NAME` | Name of the engagement. |
-| `ENGAGEMENT_DESCRIPTION_TEXT` | Description of the work or services covered by the engagement. |
-| `THIRD_PARTY_ID` | Identifier assigned to the third party in the engagement record. |
-| `COUPA_THIRD_PARTY_ID` | Identifier of the third party in Coupa. |
-| `THIRD_PARTY_NAME` | Third-party name recorded for the engagement. |
-| `THIRD_PARTY_NORMALISED_NAME` | Standardised name of the third party. |
-| `THIRD_PARTY_TYPE_NAME` | Type of third party recorded for the engagement. |
-| `THIRD_PARTY_STATUS_NAME` | Status of the third party. |
-| `SERVICE_CATEGORY_L1_NAME` | Name of the level-one service category. |
-| `PRIMARY_BENEFICIARY_COUNTRY_TERRITORY_ISO_NAME` | Country or territory name recorded for the primary beneficiary. |
-| `MANAGING_BGI_NAME` | Name of the managing BGI for the engagement. |
-| `MANAGING_BGI_L1_ID` | Identifier at level one of the managing BGI hierarchy. |
-| `MANAGING_BGI_L1_NAME` | Name at level one of the managing BGI hierarchy. |
-| `MANAGING_BGI_L2_ID` | Identifier at level two of the managing BGI hierarchy. |
-| `MANAGING_BGI_L2_NAME` | Name at level two of the managing BGI hierarchy. |
-| `MANAGING_BGI_L3_ID` | Identifier at level three of the managing BGI hierarchy. |
-| `MANAGING_BGI_L3_NAME` | Name at level three of the managing BGI hierarchy. |
-| `MANAGING_BGI_L4_ID` | Identifier at level four of the managing BGI hierarchy. |
-| `MANAGING_BGI_L4_NAME` | Name at level four of the managing BGI hierarchy. |
-| `MANAGING_BGI_L5_ID` | Identifier at level five of the managing BGI hierarchy. |
-| `MANAGING_BGI_L5_NAME` | Name at level five of the managing BGI hierarchy. |
+| `ENGAGEMENT_ID` | Unique identifier for the third-party engagement record. |
+| `ENGAGEMENT_NAME` | Name of the engagement, service, system or supplier arrangement. |
+| `ENGAGEMENT_DESCRIPTION_TEXT` | Free-text description of the service, system, product or business purpose. |
+| `ENGAGEMENT_STATUS_NAME` | Current lifecycle status of the engagement, such as Executed or Active. |
+| `ENGAGEMENT_EXECUTED_DATE` | Date on which the engagement was executed or became effective. |
+| `ENGAGEMENT_NEXT_REVIEW_DATE` | Date scheduled for the next engagement review. |
+| `THIRD_PARTY_ID` | Primary identifier for the external supplier or third party. |
+| `COUPA_THIRD_PARTY_ID` | Supplier identifier linked to the supplier record in Coupa. |
+| `THIRD_PARTY_NAME` | Supplier name recorded in the source system. |
+| `THIRD_PARTY_NORMALISED_NAME` | Standardised supplier name used for consistent matching and reporting. |
+| `THIRD_PARTY_STATUS_NAME` | Current status of the supplier record, such as Active or Inactive. |
+| `THIRD_PARTY_TYPE_NAME` | Classification of the organisation, such as External Third-party. |
+| `CONTRACT_ID` | Unique identifier for the related contract. |
+| `CONTRACT_REFERENCE_NUM_TEXT` | Contract reference number or business-facing contract identifier. |
+| `SOURCE_SERVICE_CATEGORY_NAME` | Original or source classification of the service provided. |
+| `SERVICE_CATEGORY_L1_NAME` | Highest-level service category. |
+| `SERVICE_CATEGORY_L2_NAME` | More detailed service category beneath Level 1. |
+| `SERVICE_CATEGORY_L3_NAME` | Most detailed service category in the hierarchy. |
+| `ICT_IND` | Indicator showing whether the engagement relates to information and communications technology. |
+| `ICT_TYPE_CODE` | Code identifying the type of ICT service or technology involved. |
+| `ENGAGEMENT_SUPPORTS_TIER1_TIER0_APP_IND` | Indicator showing whether the engagement supports a Tier 1 or Tier 0 application. |
+| `IMPORTANT_THIRD_PARTY_SERVICE_IND` | Indicator showing whether the supplier service is classified as important. |
+| `KEY_THIRD_PARTY_IND` | Indicator showing whether the supplier is classified as a key third party. |
+| `MANAGING_BGI_NAME` | HSBC business or Group Infrastructure area responsible for managing the engagement. BGI refers to Businesses / Group Infrastructure. |
+| `CONSUMING_BGI_NAME_LIST` | List of HSBC business or Group Infrastructure areas that consume or use the service. |
+| `CONSUMING_LEGAL_ENTITY_NAME_LIST` | List of HSBC legal entities that use or receive the service. |
+| `CONSUMING_LEGAL_ENTITY_CODE_LIST` | Codes identifying the HSBC legal entities that use or receive the service. |

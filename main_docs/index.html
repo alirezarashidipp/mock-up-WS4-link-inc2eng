@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#171c21">
+  <title>Hybrid Entity Resolution &amp; Evidence-Based Semantic Linking Pipeline</title>
+  <link rel="stylesheet" href="journey.css">
+  <link rel="stylesheet" href="evidence.css">
+  <link rel="stylesheet" href="pipeline-map.css">
+  <script src="register.js" defer></script>
+  <script src="evidence.js" defer></script>
+  <script src="journey.js" defer></script>
+  <script src="pipeline-map.js" defer></script>
+</head>
+<body>
+  <header class="mast">
+    <div class="mast-inner">
+      <div class="brand"><span class="brand-sign" aria-hidden="true"></span><b>WS4</b><span class="mast-divider"></span><span>Hybrid Entity Resolution &amp; Evidence-Based Semantic Linking Pipeline</span></div>
+      <div class="mast-tools"><span class="sample">Synthetic case</span><button id="rules-open" class="quiet" type="button"><span aria-hidden="true">≡</span> Finding rules</button></div>
+    </div>
+  </header>
+  <main class="page">
+    <div class="view-bar">
+      <div class="view-tabs" role="tablist" aria-label="Presentation view">
+        <button type="button" id="journey-tab" role="tab" aria-selected="true" aria-controls="journey-panel">Case journey</button>
+        <button type="button" id="map-tab" role="tab" aria-selected="false" aria-controls="map-panel" tabindex="-1">Pipeline map</button>
+      </div>
+      <a class="map-popout" href="index.html#pipeline-map" target="_blank" rel="noopener">Open map in new tab <span aria-hidden="true">↗</span></a>
+    </div>
+    <div id="journey-panel" role="tabpanel" aria-labelledby="journey-tab">
+    <section class="hero" aria-labelledby="incident-title">
+      <div class="incident-copy">
+        <div class="hero-kicker"><i aria-hidden="true"></i> Incident record</div>
+        <h1 id="incident-title"><span id="subject">Cisco</span> confirmed <span id="cause">its firmware defect</span> took the <span id="place">Leeds</span> branch <span id="device">router</span> offline.</h1>
+      </div>
+      <div class="hero-art" aria-hidden="true"><img src="router.svg" alt=""></div>
+    </section>
+    <nav aria-label="Case journey" class="route">
+      <button type="button" data-step="0" aria-current="step"><span class="stop-index">01</span><span>Classification</span></button>
+      <button type="button" data-step="1"><span class="stop-index">02</span><span>Finding</span></button>
+      <button type="button" data-step="2"><span class="stop-index">03</span><span>Linking</span></button>
+      <button type="button" data-step="3"><span class="stop-index">04</span><span>Evidence</span></button>
+    </nav>
+    <div class="surface">
+      <section id="classification" class="scene" aria-labelledby="class-title">
+        <div class="scene-head">
+          <div><p class="eyebrow">Model 1</p><h2 id="class-title">Who caused the failure?</h2></div>
+        </div>
+        <div class="class-grid" id="class-flow" data-phase="0" aria-label="Classification and supplier name extraction">
+          <div class="cause-box"><span class="small-label">Cause in record</span><strong>“its firmware defect”</strong></div>
+          <svg class="fork" viewBox="0 0 100 140" preserveAspectRatio="none" aria-hidden="true"><path class="wire branch-bank" d="M0 70H21Q35 70 35 55V41Q35 28 50 28H100"/><path class="wire branch-supplier" d="M0 70H21Q35 70 35 85V99Q35 112 50 112H100"/></svg>
+          <div class="branches"><div class="class-node bank"><span class="node-dot"></span>HSBC</div><div class="class-node supplier"><span class="node-dot"></span>SUPPLIER</div></div>
+          <div class="extract-line" aria-hidden="true"></div>
+          <div class="name-box"><span class="small-label">Supplier name</span><strong id="supplier-value" aria-live="polite">—</strong></div>
+        </div>
+      </section>
+      <section id="finding" class="scene" aria-labelledby="finding-title" hidden>
+        <div class="scene-head">
+          <div><p class="eyebrow">Finding · High recall</p><h2 id="finding-title">Find every lead.</h2></div>
+          <div class="finding-guide-access"><span class="output-name">engagement_candidates.csv</span><a href="finding-rules.html">Explore Finding rules →</a></div>
+        </div>
+        <div class="register-card">
+          <div class="register-metadata"><span class="small-label">Engagement register</span><strong>20,000<span>+</span></strong><span class="register-unit">engagement IDs</span></div>
+          <div class="register-graphic" id="register-graphic" aria-hidden="true"></div>
+          <div class="register-query"><span class="small-label">Supplier query</span><strong>Cisco</strong></div>
+        </div>
+        <table class="records finding-records">
+          <caption class="sr-only">Finding candidates for Cisco</caption>
+          <thead><tr><th scope="col">Engagement ID</th><th scope="col">Supplier in source</th><th scope="col">Match type</th><th scope="col">Name clue</th></tr></thead>
+          <tbody id="finding-rows"></tbody>
+        </table>
+      </section>
+      <section id="linking" class="scene" aria-labelledby="linking-title" hidden>
+        <div class="scene-head"><div><p class="eyebrow">LLM linking · High precision</p><h2 id="linking-title">Which engagements cover the failure?</h2></div><span class="output-name">engagement_links.csv</span></div>
+        <p class="prompt" id="linking-prompt">Mark any leads before revealing the evidence.</p>
+        <table class="records link-records">
+          <caption class="sr-only">Independent candidate assessments</caption>
+          <thead><tr><th scope="col">ID</th><th scope="col">Supplier in source</th><th scope="col">Engagement scope</th><th scope="col">Decision</th></tr></thead>
+          <tbody id="linking-rows"></tbody>
+        </table>
+      </section>
+      <section id="evidence" class="scene" aria-labelledby="evidence-title" hidden>
+        <div class="scene-head"><div><p class="eyebrow">Source comparison</p><h2 id="evidence-title">Trace the evidence.</h2></div></div>
+        <div id="evidence-view"></div>
+      </section>
+      <footer class="controls">
+        <div class="control-left"><button type="button" id="previous" class="back" disabled><span aria-hidden="true">←</span> Back</button><span class="page-count" id="page-count">01 / 04</span></div>
+        <button type="button" id="next" class="primary"><span id="next-text">Classify incident</span><span id="next-arrow" aria-hidden="true">→</span></button>
+      </footer>
+    </div>
+    <p class="sr-only" aria-live="polite" id="announcement"></p>
+    </div>
+    <section id="map-panel" role="tabpanel" aria-labelledby="map-tab" hidden>
+      <header class="map-incident">
+        <div>
+          <p class="map-incident-label"><span>INC-1</span> Synthetic incident</p>
+          <h1><em>Cisco</em> confirmed its firmware defect took the Leeds branch router offline.</h1>
+        </div>
+        <dl class="map-classification">
+          <div><dt>Model 1 class</dt><dd>SUPPLIER</dd></div>
+          <div><dt>Supplier name</dt><dd>Cisco</dd></div>
+        </dl>
+      </header>
+
+      <div class="map-board" id="map-board">
+        <canvas id="map-wires" aria-hidden="true"></canvas>
+        <section class="map-stage" aria-labelledby="map-register-title">
+          <h2 id="map-register-title">Engagement register</h2>
+          <p class="map-count"><strong>12,000</strong><span>engagements</span></p>
+          <div class="map-register" id="map-register">
+            <div class="map-register-head"><span>Supplier search</span><b>Cisco</b></div>
+            <div class="map-field" id="map-field" aria-hidden="true"></div>
+            <div class="map-register-range" aria-hidden="true"><span>ENG1</span><i></i><span>ENG12000</span></div>
+          </div>
+        </section>
+
+        <section class="map-stage" aria-labelledby="map-finding-title">
+          <h2 id="map-finding-title">Finding <span>High recall</span></h2>
+          <p class="map-count"><strong id="map-found-count">5</strong><span>candidates</span></p>
+          <div class="map-candidates" id="map-candidates" role="group" aria-label="Select a candidate to inspect its evidence"></div>
+        </section>
+
+        <section class="map-stage" aria-labelledby="map-linking-title">
+          <h2 id="map-linking-title">LLM linking <span>High precision</span></h2>
+          <p class="map-count"><strong id="map-result-count">3</strong><span id="map-breakdown">2 linked · 1 possible</span></p>
+          <div class="map-results" id="map-results" role="group" aria-label="Linked and possibly linked engagements"></div>
+          <details id="map-others" class="map-others">
+            <summary id="map-others-label">Not linked (<span id="map-other-count">2</span>)</summary>
+            <div class="map-results" id="map-other-results"></div>
+          </details>
+        </section>
+      </div>
+
+      <section class="map-evidence" id="map-evidence" aria-label="Evidence for the selected engagement" tabindex="-1">
+        <header><h2>Selected engagement</h2><strong id="map-evidence-id"></strong><span id="map-evidence-supplier"></span></header>
+        <div><h3>Engagement scope</h3><p id="map-scope"></p></div>
+        <div><h3>LLM assessment <span id="map-verdict"></span></h3><p id="map-reason"></p></div>
+        <button class="map-return" id="map-return" type="button">↑ Back to candidates</button>
+      </section>
+      <p class="sr-only" id="map-announcement" role="status"></p>
+    </section>
+    <noscript>Enable JavaScript to play this interactive case.</noscript>
+  </main>
+  <dialog id="rules-dialog" aria-labelledby="rules-title">
+    <div class="dialog-head"><div><p class="eyebrow">Name matching</p><h2 id="rules-title">Finding rules</h2></div><button class="close" id="rules-close" type="button" aria-label="Close finding rules">×</button></div>
+    <p class="note">Use the cleaned, alias-adjusted name length, excluding spaces.</p>
+    <table class="records rule-table"><thead><tr><th scope="col">Match</th><th scope="col">Length</th><th scope="col">Rule</th><th scope="col">Example</th></tr></thead><tbody>
+      <tr><th scope="row">EXACT</th><td>1+</td><td>Same full name, ignoring spaces</td><td>Cisco = CISCO</td></tr>
+      <tr><th scope="row">SUBSTRING</th><td>1–4</td><td>Whole word only</td><td>IBM → IBM Cloud ✓<br>IBM → ibmotor ✗</td></tr>
+      <tr><th scope="row">SUBSTRING</th><td>5+</td><td>Anywhere, ignoring spaces</td><td>Cisco → Fran<mark>cisco</mark></td></tr>
+      <tr><th scope="row">FUZZY</th><td>5+</td><td>Levenshtein ≥ 50% on one or more adjacent words</td><td>Cisco → misco (80%)</td></tr>
+    </tbody></table>
+    <p class="note footnote">Each incident–engagement pair keeps its strongest match: EXACT → SUBSTRING → FUZZY.</p>
+    <p class="finding-guide-access"><a href="finding-rules.html">Open the interactive Finding guide →</a></p>
+  </dialog>
+</body>
+</html>
