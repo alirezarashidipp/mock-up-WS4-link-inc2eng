@@ -3,7 +3,7 @@ import csv
 
 def candidate_headers(incident_headers, supplier_headers, fields):
     details = [fields["search_name"], fields["source_field"], fields["method"],
-               fields["source_value"], fields["status"]]
+               fields["source_value"], fields["fuzzy_similarity_pct"], fields["status"]]
     headers = list(incident_headers)
     for column in supplier_headers:
         label = column

@@ -318,19 +318,20 @@ class LinkingTests(TestCase):
         write_csv(input_dir / "CLASSIFIED_INCIDENTS.csv", [
             ["incident_id", "class", "classified_supplier_name", "ENGAGEMENT_ID"],
             ["001", "SUPPLIER", "Unlisted", "original incident value"],
-            ["002", "SUPPLIER", "Acme", ""], ["003", "SUPPLIER", "Solutions Ltd", ""],
+            ["002", "SUPPLIER", "Microsoft", ""], ["003", "SUPPLIER", "Solutions Ltd", ""],
         ])
         write_csv(input_dir / "ENG_ALL.csv", [
             ["ENGAGEMENT_ID", "THIRD_PARTY_NAME", "finding_status", "CONTRACT_ID",
              "CONSUMING_BGI_DISTINCT_L1_NAME_LIST_TEXT", "MANAGING_BGI_L3_NAME", "CONSUMING_LEGAL_ENTITY_CODE_LIST",
              "MANAGING_BGI_L3_ID"],
-            ["01", "Acme", "source value", "0007", "Retail;Operations", "Network Services", "LE01, LE02", "BGI-03"],
+            ["01", "Microsift", "source value", "0007", "Retail;Operations", "Network Services", "LE01, LE02", "BGI-03"],
         ])
         finding.main(input_dir, self.input)
         headers, *source = read_csv(self.input)
         self.assertEqual([row[headers.index("finding_status")] for row in source],
                          ["NO_MATCH", "MATCHED", "INVALID_NAME"])
         self.assertEqual(source[1][headers.index("ENG.finding_status")], "source value")
+        self.assertEqual(source[1][headers.index("fuzzy_similarity_pct")], "88.89")
         self.return_assessments([assessment(1)])
         linking.main(self.input, self.output)
         linking.main(self.input, self.output)
@@ -344,10 +345,12 @@ class LinkingTests(TestCase):
         request = self.client.chat.completions.parse
         request.assert_called_once()
         payload = json.loads(request.call_args.kwargs["messages"][1]["content"])
+        self.assertNotIn("fuzzy_similarity_pct", payload["incident"])
         table = payload["engagements"]
         self.assertEqual(len(table["rows"]), 1)
         sent = dict(zip(table["columns"], table["rows"][0]))
         self.assertEqual(sent["ENGAGEMENT_ID"], "01")
+        self.assertNotIn("fuzzy_similarity_pct", sent)
         self.assertEqual(sent["CONTRACT_ID"], "0007")
         self.assertEqual(sent["CONSUMING_BGI_DISTINCT_L1_NAME_LIST_TEXT"], "Retail;Operations")
         self.assertEqual(sent["MANAGING_BGI_L3_NAME"], "Network Services")

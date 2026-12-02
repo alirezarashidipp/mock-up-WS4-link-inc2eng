@@ -37,8 +37,8 @@
       ['One edit', 'Cisco', 'misco'],
       ['Two edits', 'Cisco', 'mitco'],
       ['Adjacent words', 'Cisco', 'mis co service'],
-      ['Exactly 70%', 'NorthPoint', 'SouthPrint'],
-      ['Below threshold', 'NorthPoint', 'NorthPrinting'],
+      ['Exactly 50%', 'Cisco', 'Syscom'],
+      ['Below threshold', 'Cisco', 'Ricoh'],
     ],
   };
   const incidentInput = byId('incident-input');
@@ -148,7 +148,9 @@
 
   function reveal() {
     const result = lab.compare(incidentInput.value, referenceInput.value);
-    const percentage = result.score === null ? '' : (result.score * 100).toLocaleString('en-GB', { maximumFractionDigits: 2 }) + '%';
+    const percentage = result.score === null ? '' : (result.score * 100).toLocaleString('en-GB', {
+      maximumFractionDigits: 2, roundingMode: 'halfEven',
+    }) + '%';
     const reasons = {
       skipped_blank: 'A blank incident supplier is skipped before matching.',
       skipped_unknown: 'The whole name Unknown is skipped before matching.',
@@ -159,7 +161,7 @@
       embedded: 'All query characters appear together after spaces are removed.',
       short_inside_word: 'The characters occur inside a longer word or across a word boundary. A short query requires one whole word.',
       short_no_match: 'No whole reference word matches. Fuzzy matching starts at five characters.',
-      fuzzy_pass: percentage + ' similarity meets the ' + thresholdLabel + ' threshold.',
+      fuzzy_pass: percentage + ' similarity meets the ' + thresholdLabel + ' threshold. Finding records this percentage in fuzzy_similarity_pct.',
       fuzzy_below: 'The closest eligible word sequence scored ' + percentage + ', below the ' + thresholdLabel + ' threshold.',
       fuzzy_length: 'No adjacent word sequence is close enough in length to reach ' + thresholdLabel + '.',
     };

@@ -70,14 +70,14 @@ class FindingTests(TestCase):
         rows = self.run_finding(incidents, engagements)
         for incident_id in ("I1", "I2"):
             actual = [(row[self.engagement["identifier"]], row[self.candidate["method"]], row[self.candidate["source_value"]],
-                       row[self.candidate["source_field"]], row[self.extra_field])
+                       row[self.candidate["source_field"]], row[self.extra_field], row["fuzzy_similarity_pct"])
                       for row in rows if row[self.incident["identifier"]] == incident_id]
             self.assertEqual(actual, [
-                ("01", "EXACT", "Microsoft Ltd.", self.search_fields[1], "first exact"),
-                ("02", "SUBSTRING", "Microsoft UK", self.search_fields[1], "substring"),
-                ("03", "FUZZY", "Microsfot", self.search_fields[0], "fuzzy"),
-                ("04", "EXACT", "Microsoft", self.search_fields[0], "exact tie across fields"),
-                ("05", "SUBSTRING", "Microsoft UK", self.search_fields[0], "substring tie across fields"),
+                ("01", "EXACT", "Microsoft Ltd.", self.search_fields[1], "first exact", ""),
+                ("02", "SUBSTRING", "Microsoft UK", self.search_fields[1], "substring", ""),
+                ("03", "FUZZY", "Microsfot", self.search_fields[0], "fuzzy", "77.78"),
+                ("04", "EXACT", "Microsoft", self.search_fields[0], "exact tie across fields", ""),
+                ("05", "SUBSTRING", "Microsoft UK", self.search_fields[0], "substring tie across fields", ""),
             ])
 
     def test_short_substring_requires_a_whole_word_in_the_matching_field(self):
@@ -116,14 +116,27 @@ class FindingTests(TestCase):
             ("I3", "03", "SUBSTRING"), ("I4", "04", "SUBSTRING"),
         ])
 
-    def test_fuzzy_accepts_seventy_percent_and_rejects_lower_scores(self):
-        rows = self.run_finding([("I1", "SUPPLIER", "NorthPoint")], [
-            ("01", "SouthPoint", "", ""),     # 80%
-            ("02", "SouthPrint", "", ""),     # 70%
-            ("03", "NorthPrinting", "", ""),  # 9/13, about 69.23%
+    def test_fuzzy_accepts_fifty_percent_and_rejects_lower_scores(self):
+        rows = self.run_finding([("I1", "SUPPLIER", "Cisco")], [
+            ("01", "mitco", "", ""),   # 60%
+            ("02", "Syscom", "", ""),  # 50%
+            ("03", "Ricoh", "", ""),   # 40%
         ])
-        self.assertEqual([(row["found_name_in_source"], row["match_type"]) for row in rows], [
-            ("SouthPoint", "FUZZY"), ("SouthPrint", "FUZZY"),
+        self.assertEqual([(row["found_name_in_source"], row["match_type"], float(row["fuzzy_similarity_pct"]))
+                          for row in rows], [
+            ("mitco", "FUZZY", 60), ("Syscom", "FUZZY", 50),
+        ])
+
+    def test_fuzzy_score_comes_from_the_first_passing_span_of_the_retained_field(self):
+        rows = self.run_finding([("I1", "SUPPLIER", "NorthPoint")], [
+            ("01", "SouthPrint NorthPoinx", "NorthPoinx", "first"),
+            ("01", "NorthPoinx", "", "later"),
+            ("02", "NorthPoinx", "", "other engagement"),
+        ])
+        self.assertEqual([(row["found_name_in_source"], row["matched_supplier_column"],
+                           float(row["fuzzy_similarity_pct"])) for row in rows], [
+            ("SouthPrint NorthPoinx", self.search_fields[0], 70),
+            ("NorthPoinx", self.search_fields[0], 90),
         ])
 
     def test_shared_cleaning_and_incident_only_alias(self):
@@ -180,7 +193,7 @@ class FindingTests(TestCase):
         self.assertEqual(rows[3]["standardised_supplier_name"], "")
         for row in (rows[0], rows[3]):
             for column in [*self.search_fields, self.extra_field, "matched_supplier_column",
-                           "match_type", "found_name_in_source"]:
+                           "match_type", "found_name_in_source", "fuzzy_similarity_pct"]:
                 self.assertEqual(row[column], "")
         rerun = self.run_finding([("001", "SUPPLIER", "Acme")], [])
         self.assertEqual([row[self.status] for row in rerun], ["NO_MATCH"])
@@ -231,6 +244,7 @@ class FindingTests(TestCase):
         self.assertEqual(rows[0][self.candidate["search_name"]], "british telecom")
         self.assertEqual(rows[0][self.candidate["source_field"]], self.search_fields[1])
         self.assertEqual(rows[0][self.candidate["source_value"]], "British Telecom")
+        self.assertEqual(rows[0][self.candidate["fuzzy_similarity_pct"]], "")
         self.assertEqual(rows[0][self.status], "MATCHED")
         self.assertEqual(rows[1][self.incident["identifier"]], "02")
         self.assertEqual(rows[1][self.status], "INVALID_NAME")
@@ -290,10 +304,12 @@ class FindingTests(TestCase):
     def test_legacy_status_mapping_is_used_in_the_single_csv(self):
         columns = read_columns(self.columns_file)
         del columns["candidate"]["status"]
+        del columns["candidate"]["fuzzy_similarity_pct"]
         columns["invalid_name_report"] = {"status": "retrieval outcome"}
         self.columns_file.write_text(yaml.safe_dump(columns), encoding="utf-8")
         rows = self.run_finding([("01", "SUPPLIER", "Acme")], [])
         self.assertEqual(rows[0]["retrieval outcome"], "NO_MATCH")
+        self.assertEqual(rows[0]["fuzzy_similarity_pct"], "")
         self.assertEqual(list(self.output.parent.iterdir()), [self.output])
 
     def test_invalid_search_field_lists(self):

@@ -27,16 +27,18 @@ def read_columns(path):
     required = {
         "incident": ("identifier", "classification", "supplier"),
         "engagement": ("identifier",),
-        "candidate": ("search_name", "source_field", "method", "source_value", "status"),
+        "candidate": ("search_name", "source_field", "method", "source_value", "fuzzy_similarity_pct", "status"),
     }
     for section, roles in required.items():
         fields = columns.get(section) if isinstance(columns, dict) else None
         if not isinstance(fields, dict):
             raise ValueError(f"Missing column mapping for {section}.")
-        if section == "candidate" and "status" not in fields:
-            legacy_report = columns.get("invalid_name_report")
-            if isinstance(legacy_report, dict):
-                fields["status"] = legacy_report.get("status")
+        if section == "candidate":
+            fields.setdefault("fuzzy_similarity_pct", "fuzzy_similarity_pct")
+            if "status" not in fields:
+                legacy_report = columns.get("invalid_name_report")
+                if isinstance(legacy_report, dict):
+                    fields["status"] = legacy_report.get("status")
         for role in roles:
             header = fields.get(role)
             if not isinstance(header, str) or not header.strip():

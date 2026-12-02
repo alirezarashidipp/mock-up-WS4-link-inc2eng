@@ -61,7 +61,7 @@ For example, suppose rows 2 and 5 contain the same incident and identical engage
 
 An empty cell, a whitespace-only value or an absent optional column becomes JSON `null`. Nonblank source strings keep their original content. CSV fields, including identifiers with leading zeros, are read as text.
 
-The request includes `classified_supplier_name` and Finding's `standardised_supplier_name` as supplier selection context. The CSV also retains `class`, `matched_supplier_column`, `match_type` and `found_name_in_source` from the candidate file.
+The request includes `classified_supplier_name` and Finding's `standardised_supplier_name` as supplier selection context. The CSV also retains `class`, `matched_supplier_column`, `match_type`, `found_name_in_source` and `fuzzy_similarity_pct` from the candidate file. These five fields stay outside the model request.
 
 The request includes the raw source fields `supplier_name` and `unlisted_supplier_name`. It omits upstream classification outputs such as `recorded_cause`, `supplier_product_or_service` and `supplier_name_confidence` because they are outside `INCIDENT_FIELDS`. The CSV retains all original candidate file columns, including any extra fields. [Request field selection](../decision.py) · [CSV preservation](../../../linking.py)
 

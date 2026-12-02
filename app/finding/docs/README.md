@@ -120,9 +120,9 @@ For example, an `AXA` incident matches `THIRD_PARTY_NAME = AXA UK` by substring 
 
 The `fuzzy-match` library supplies normalized Levenshtein similarity. Its score is `1 - edit_distance / max(query_length, candidate_length)`, with insertion, deletion and substitution costs of one. An adjacent transposition can require two edits.
 
-The fuzzy pass requires a query of at least five characters and similarity of at least 70%. It concatenates contiguous words from the cleaned reference field for comparison. Length bounds skip sequences that cannot reach the threshold. The first passing sequence establishes the match.
+The fuzzy pass requires a query of at least five characters and similarity of at least 50%. It concatenates contiguous words from the cleaned reference field for comparison. Length bounds skip sequences that cannot reach the threshold. The first passing sequence establishes the match.
 
-For example, `NorthPoint` matches `SouthPrint` at exactly 70% (three substitutions in ten characters). The candidate file records `FUZZY`. Against `NorthPrinting`, the score is about 69.23%, below the threshold. [12 worked scenarios](matching.html)
+For example, comparing `Cisco` with `Syscom misco` records `FUZZY` with a similarity of 50%. The first word qualifies, so the search stops before the 80% match on the second word. Against `Ricoh` alone, the score is 40%, below the threshold. [12 worked scenarios](matching.html)
 
 ## Candidate deduplication
 
@@ -143,7 +143,7 @@ The output is `data/output/engagement_candidates.csv`, a UTF-8 CSV with a BOM an
 
 1. All incident columns in input order.
 2. All engagement columns in input order.
-3. Four matching details followed by the Finding status.
+3. Five matching details followed by the Finding status.
 
 | Added column | Contents |
 | --- | --- |
@@ -151,11 +151,12 @@ The output is `data/output/engagement_candidates.csv`, a UTF-8 CSV with a BOM an
 | `matched_supplier_column` | Original ENG_ALL field producing the retained match |
 | `match_type` | `EXACT`, `SUBSTRING` or `FUZZY` |
 | `found_name_in_source` | Full original value from that engagement field |
+| `fuzzy_similarity_pct` | Similarity of the first qualifying word span in the retained `FUZZY` field, expressed as a number from 0 to 100 rounded to two decimal places. Empty for all other rows. |
 | `finding_status` | `MATCHED`, `NO_MATCH` or `INVALID_NAME` |
 
 An engagement header receives the prefix `ENG.` when it conflicts with an incident header or an added column. Any remaining combined-header conflict is rejected. CSV quoting preserves commas, quotes and embedded newlines. Source values are preserved as loaded, including leading zeros in identifiers.
 
-Each run writes one CSV. A `MATCHED` row holds one retained engagement. A selected incident with a usable search name and zero candidates gets one `NO_MATCH` row. A selected incident whose search name is empty after cleaning and alias replacement gets one `INVALID_NAME` row. Both incident-only rows preserve the incident source values, leave every engagement cell empty, and leave `matched_supplier_column`, `match_type` and `found_name_in_source` empty. `NO_MATCH` retains the standardised search name.
+Each run writes one CSV. A `MATCHED` row holds one retained engagement. A selected incident with a usable search name and zero candidates gets one `NO_MATCH` row. A selected incident whose search name is empty after cleaning and alias replacement gets one `INVALID_NAME` row. Both incident-only rows preserve the incident source values and leave the engagement fields, matched field, method, source value and similarity empty. `NO_MATCH` retains the standardised search name.
 
 If an incident ID repeats, any real match takes precedence over an incident-only row. When every occurrence misses, Finding retains the first usable search name, or the first selected row if all names are invalid. With zero selected incidents the CSV contains only its headers. [CSV writer](../save_csv.py)
 
@@ -174,7 +175,7 @@ If an incident ID repeats, any real match takes precedence over an incident-only
 
 Removing common words can make different supplier names equal. For example, `Acme Holdings` and `Acme Solutions` both reduce to `acme`. Supplier status, geography, description and service category are carried forward. Retrieval uses the configured search fields.
 
-The implementation loads tables and candidates into memory and scans all incident–engagement pairs. A representative labelled dataset is needed to measure retrieval quality at the 70% threshold.
+The implementation loads tables and candidates into memory and scans all incident–engagement pairs. A representative labelled dataset is needed to measure retrieval quality at the 50% threshold.
 
 ## Troubleshooting and code map
 

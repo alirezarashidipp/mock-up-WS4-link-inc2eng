@@ -51,7 +51,7 @@ def search_supplier(raw_name, reference, reference_name="ENG_ALL.csv"):
     matches = finding.find_matches(incidents, suppliers, incident_id, engagement_id, engagement_headers)
     rows = finding.deduplicate_candidates(matches)
 
-    # The CSV writer renders padding from a ragged vertical input as empty cells.
+    # Display missing values as empty cells, as in the candidate CSV.
     rows = [["" if value is None else value for value in row] for row in rows]
     status = rows[0][-1] if rows else "SKIPPED"
     id_position = len(incident_headers) + engagement_headers.index(engagement_id)

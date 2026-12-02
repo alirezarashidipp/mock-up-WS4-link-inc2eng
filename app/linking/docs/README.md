@@ -97,6 +97,8 @@ Decision confidence expresses how appropriate the chosen label is for the availa
 
 The comma-separated CSV uses UTF-8 with a BOM. It preserves every source row, column and their order as text, including duplicate rows and fully blank rows. Fully blank source rows and Finding's `NO_MATCH` and `INVALID_NAME` rows retain blank assessments. Pending candidate rows have eight empty assessment fields until their incident is evaluated. [LLM output columns (HTML)](output-columns.html)
 
+Linking copies Finding's `fuzzy_similarity_pct` into the output with the other source columns. The percentage measures supplier-name similarity and stays outside the model request.
+
 | Added column, in order | Meaning and representation |
 | --- | --- |
 | `incident_evidence_citation` | List of incident excerpts relevant to this candidate |

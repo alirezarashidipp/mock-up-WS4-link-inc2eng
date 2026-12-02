@@ -22,7 +22,7 @@
       reason: 'The licence agreement explicitly excludes the failed router.',
     },
     {
-      id: 'ENG60', name: 'misco', method: 'FUZZY', decision: 'NOT_LINKED',
+      id: 'ENG60', name: 'misco', method: 'FUZZY', fuzzySimilarityPct: 80, decision: 'NOT_LINKED',
       scope: 'Supply of desktop monitors only for the Leeds branch.',
       reason: 'The failed router falls outside the monitor contract.',
     },
@@ -98,6 +98,7 @@
       const method = document.createElement('span');
       method.className = 'map-method';
       method.textContent = record.method;
+      if (record.fuzzySimilarityPct !== undefined) method.append(' · ' + record.fuzzySimilarityPct + '%');
       candidate.append(supplierLabel(record), method);
       candidates.append(candidate);
       const pin = document.createElement('i');

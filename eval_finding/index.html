@@ -171,7 +171,8 @@
         const { headers, rows, columns } = result;
         const summary = [
           [columns.id, 'Engagement ID'], [columns.source_value, 'Matched source value'],
-          [columns.method, 'Match type'], [columns.source_field, 'Matched field']
+          [columns.method, 'Match type'], [columns.source_field, 'Matched field'],
+          [columns.fuzzy_similarity_pct, 'Fuzzy similarity (%)']
         ];
         const labels = allColumns ? headers : summary.map(column => column[1]);
         const indices = allColumns ? headers.map((_,index) => index) : summary.map(column => headers.indexOf(column[0]));

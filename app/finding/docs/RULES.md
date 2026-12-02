@@ -17,7 +17,7 @@ Search each available, nonempty cleaned `search_columns_eng` field in YAML order
 | `EXACT` | 1+ | Both full cleaned names are equal without spaces. |
 | `SUBSTRING` | 1–4 | Match a whole reference word (`ICE` matches `ICE Data Services` and skips `Office Supplies`). |
 | `SUBSTRING` | 5+ | Match anywhere in the cleaned field without spaces, including across words. |
-| `FUZZY` | 5+ | Require normalized Levenshtein similarity ≥ 70% against one or more consecutive cleaned reference words joined without spaces. |
+| `FUZZY` | 5+ | Require normalized Levenshtein similarity ≥ 50% against one or more consecutive cleaned reference words joined without spaces. |
 
 ## Deduplication
 
@@ -28,7 +28,8 @@ Search each available, nonempty cleaned `search_columns_eng` field in YAML order
 
 ## Output in `data/output/`
 
-- `engagement_candidates.csv` preserves original incident columns followed by engagement columns. It appends `standardised_supplier_name` (spaces retained), `matched_supplier_column`, `match_type`, `found_name_in_source` (original value) and `finding_status`.
+- `engagement_candidates.csv` preserves original incident columns followed by engagement columns. It appends `standardised_supplier_name` (spaces retained), `matched_supplier_column`, `match_type`, `found_name_in_source` (original value), `fuzzy_similarity_pct` and `finding_status`.
+- For a retained `FUZZY` match, write the percentage for the first qualifying span in the matched field, rounded to two decimal places. Leave it empty for every other row.
 - Prefix conflicting engagement headers with `ENG.` and reject remaining duplicates.
 - Write `MATCHED` for each retained candidate. A selected incident with zero candidates gets one `NO_MATCH` row if it has a usable search name, or one `INVALID_NAME` row if all its selected names cleaned or resolved to empty.
-- Incident-only rows retain the original incident columns and available search name. Engagement fields and the three match-specific fields are empty. Each run writes one UTF-8 CSV with a BOM and headers, including when no incidents qualify.
+- Incident-only rows retain the original incident columns and available search name. Engagement fields and match-specific fields are empty. Each run writes one UTF-8 CSV with a BOM and headers, including when no incidents qualify.
