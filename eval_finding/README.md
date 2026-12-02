@@ -4,7 +4,7 @@ Double-click **Open Finding.cmd** in this folder on Windows. It starts or reopen
 
 Type a supplier name and press **Enter**, or click **Run Finding**. The form searches `data/input/ENG_ALL.csv` automatically each time and displays the results below the search box. If the file is added while the page is open, press **Enter** again.
 
-**Match summary** shows the engagement ID, original matched value, match type, matched field and fuzzy similarity (%). **All columns** shows the full Finding row in source order. Both views display the percentage only for retained `FUZZY` matches. Results are paginated at 50 rows per page.
+The default **Match summary** shows **Engagement ID**, **Matched source value**, **Match type** and **Fuzzy similarity (%)** in that order. The percentage is filled only for `FUZZY` matches. A search with no candidates shows its status. Select **All columns** to inspect a full Finding row in source order. Results are paginated at 50 rows per page.
 
 The default address is [127.0.0.1:8765](http://127.0.0.1:8765/). With the default server running, opening `index.html` directly also lets you type a name and submit it to that frontend. **Change reference** lets you choose another CSV for the current tab. The alternative default filename `data/input/ALL_ENG.csv` is also recognised.
 
