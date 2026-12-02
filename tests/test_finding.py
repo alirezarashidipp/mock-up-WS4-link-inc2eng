@@ -116,14 +116,14 @@ class FindingTests(TestCase):
             ("I3", "03", "SUBSTRING"), ("I4", "04", "SUBSTRING"),
         ])
 
-    def test_fuzzy_accepts_fifty_percent_and_rejects_lower_scores(self):
-        rows = self.run_finding([("I1", "SUPPLIER", "Cisco")], [
-            ("01", "mitco", "", ""),   # 60%
-            ("02", "Syscom", "", ""),  # 50%
-            ("03", "Ricoh", "", ""),   # 40%
+    def test_fuzzy_accepts_seventy_percent_and_rejects_lower_scores(self):
+        rows = self.run_finding([("I1", "SUPPLIER", "NorthPoint")], [
+            ("01", "SouthPoint", "", ""),     # 80%
+            ("02", "SouthPrint", "", ""),     # 70%
+            ("03", "NorthPrinting", "", ""),  # 9/13, about 69.23%
         ])
         self.assertEqual([(row["found_name_in_source"], row["match_type"]) for row in rows], [
-            ("mitco", "FUZZY"), ("Syscom", "FUZZY"),
+            ("SouthPoint", "FUZZY"), ("SouthPrint", "FUZZY"),
         ])
 
     def test_shared_cleaning_and_incident_only_alias(self):

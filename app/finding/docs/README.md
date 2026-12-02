@@ -120,9 +120,9 @@ For example, an `AXA` incident matches `THIRD_PARTY_NAME = AXA UK` by substring 
 
 The `fuzzy-match` library supplies normalized Levenshtein similarity. Its score is `1 - edit_distance / max(query_length, candidate_length)`, with insertion, deletion and substitution costs of one. An adjacent transposition can require two edits.
 
-The fuzzy pass requires a query of at least five characters and similarity of at least 50%. It concatenates contiguous words from the cleaned reference field for comparison. Length bounds skip sequences that cannot reach the threshold. The first passing sequence establishes the match.
+The fuzzy pass requires a query of at least five characters and similarity of at least 70%. It concatenates contiguous words from the cleaned reference field for comparison. Length bounds skip sequences that cannot reach the threshold. The first passing sequence establishes the match.
 
-For example, `Cisco` matches `Syscom` at exactly 50% (three edits across six characters). The candidate file records `FUZZY`. Against `Ricoh`, the score is 40% and the field does not match. [12 worked scenarios](matching.html)
+For example, `NorthPoint` matches `SouthPrint` at exactly 70% (three substitutions in ten characters). The candidate file records `FUZZY`. Against `NorthPrinting`, the score is about 69.23%, below the threshold. [12 worked scenarios](matching.html)
 
 ## Candidate deduplication
 
@@ -174,7 +174,7 @@ If an incident ID repeats, any real match takes precedence over an incident-only
 
 Removing common words can make different supplier names equal. For example, `Acme Holdings` and `Acme Solutions` both reduce to `acme`. Supplier status, geography, description and service category are carried forward. Retrieval uses the configured search fields.
 
-The implementation loads tables and candidates into memory and scans all incident–engagement pairs. A representative labelled dataset is needed to measure retrieval quality at the 50% threshold.
+The implementation loads tables and candidates into memory and scans all incident–engagement pairs. A representative labelled dataset is needed to measure retrieval quality at the 70% threshold.
 
 ## Troubleshooting and code map
 

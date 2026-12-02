@@ -37,8 +37,8 @@
       ['One edit', 'Cisco', 'misco'],
       ['Two edits', 'Cisco', 'mitco'],
       ['Adjacent words', 'Cisco', 'mis co service'],
-      ['Exactly 50%', 'Cisco', 'Syscom'],
-      ['Below threshold', 'Cisco', 'Ricoh'],
+      ['Exactly 70%', 'NorthPoint', 'SouthPrint'],
+      ['Below threshold', 'NorthPoint', 'NorthPrinting'],
     ],
   };
   const incidentInput = byId('incident-input');
