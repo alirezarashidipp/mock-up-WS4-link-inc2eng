@@ -134,6 +134,44 @@ class LinkingTests(TestCase):
         })
         self.connect.assert_called_once()
 
+    def test_request_maps_all_38_engagement_fields_in_register_order(self):
+        fields = [
+            "ENGAGEMENT_ID", "ENGAGEMENT_NAME", "ENGAGEMENT_DESCRIPTION_TEXT", "ENGAGEMENT_STATUS_NAME",
+            "THIRD_PARTY_ID", "COUPA_THIRD_PARTY_ID", "THIRD_PARTY_NAME", "THIRD_PARTY_NORMALISED_NAME",
+            "THIRD_PARTY_TYPE_NAME", "CONTRACT_REFERENCE_NUM_TEXT", "CONTRACT_ID", "HUB_SITE_NAME",
+            "SOURCE_SERVICE_CATEGORY_NAME", "SERVICE_CATEGORY_L1_NAME", "SERVICE_CATEGORY_L2_NAME",
+            "SERVICE_CATEGORY_L3_NAME", "ENGAGEMENT_CLASSIFICATION_LEVEL_NAME", "ENGAGEMENT_COVERAGE_TYPE_NAME",
+            "MANAGING_BGI_NAME", "MANAGING_BGI_L1_NAME", "MANAGING_BGI_L2_NAME", "MANAGING_BGI_L3_NAME",
+            "MANAGING_BGI_L4_NAME", "MANAGING_BGI_L5_NAME",
+            "CONSUMING_BGI_DISTINCT_L1_NAME_LIST_TEXT", "CONSUMING_BGI_DISTINCT_L2_NAME_LIST_TEXT",
+            "CONSUMING_BGI_DISTINCT_L3_NAME_LIST_TEXT", "CONSUMING_BGI_DISTINCT_L4_NAME_LIST_TEXT",
+            "CONSUMING_BGI_DISTINCT_L5_NAME_LIST_TEXT", "CONTRACTS_DETAIL_CONTRACT_NAME",
+            "CONTRACTS_DETAIL_CONTRACT_DESC", "CONTRACTS_DETAIL_COMMODITY_CODE", "CONTRACTS_DETAIL_COMMODITY_NAME",
+            "CONTRACTS_DETAIL_PROCUREMENT_CATEGORY_L0_TEXT", "CONTRACTS_DETAIL_PROCUREMENT_CATEGORY_L1_TEXT",
+            "CONTRACTS_DETAIL_PROCUREMENT_CATEGORY_L2_TEXT", "CONTRACTS_DETAIL_PROCUREMENT_CATEGORY_L3_TEXT",
+            "ENGAGEMENT_EXECUTED_DATE",
+        ]
+        # Reverse the CSV column order to exercise lookup by header.
+        source = [["incident_id", *reversed(fields)]]
+        expected_rows = []
+        for number in range(1, 6):
+            values = [f"{field}-{number}" for field in fields]
+            source.append(["001", *reversed(values)])
+            expected_rows.append([number, *values])
+        write_csv(self.input, source)
+        self.return_assessments([assessment(number) for number in range(1, 6)])
+
+        linking.main(self.input, self.output)
+
+        request = self.client.chat.completions.parse
+        request.assert_called_once()
+        payload = json.loads(request.call_args.kwargs["messages"][1]["content"])
+        definitions = payload["field_definitions"]["engagement"]
+        self.assertEqual(list(definitions), fields)
+        self.assertTrue(all(text.strip() for text in definitions.values()))
+        self.assertEqual(payload["engagements"]["columns"], ["candidate_number", *fields])
+        self.assertEqual(payload["engagements"]["rows"], expected_rows)
+
     def test_22_distinct_candidates_are_assessed_in_batches_of_five(self):
         source = candidate_rows("001", 22)
         source.append(source[20][:-1] + ["duplicate source row"])
@@ -284,8 +322,9 @@ class LinkingTests(TestCase):
         ])
         write_csv(input_dir / "ENG_ALL.csv", [
             ["ENGAGEMENT_ID", "THIRD_PARTY_NAME", "finding_status", "CONTRACT_ID",
-             "CONSUMING_LEGAL_ENTITY_CODE_LIST", "MANAGING_BGI_L3_ID"],
-            ["01", "Acme", "source value", "0007", "LE01, LE02", "original BGI ID"],
+             "CONSUMING_BGI_DISTINCT_L1_NAME_LIST_TEXT", "MANAGING_BGI_L3_NAME", "CONSUMING_LEGAL_ENTITY_CODE_LIST",
+             "MANAGING_BGI_L3_ID"],
+            ["01", "Acme", "source value", "0007", "Retail;Operations", "Network Services", "LE01, LE02", "BGI-03"],
         ])
         finding.main(input_dir, self.input)
         headers, *source = read_csv(self.input)
@@ -310,7 +349,10 @@ class LinkingTests(TestCase):
         sent = dict(zip(table["columns"], table["rows"][0]))
         self.assertEqual(sent["ENGAGEMENT_ID"], "01")
         self.assertEqual(sent["CONTRACT_ID"], "0007")
-        self.assertEqual(sent["CONSUMING_LEGAL_ENTITY_CODE_LIST"], "LE01, LE02")
+        self.assertEqual(sent["CONSUMING_BGI_DISTINCT_L1_NAME_LIST_TEXT"], "Retail;Operations")
+        self.assertEqual(sent["MANAGING_BGI_L3_NAME"], "Network Services")
+        self.assertIsNone(sent["CONTRACTS_DETAIL_COMMODITY_NAME"])
+        self.assertNotIn("CONSUMING_LEGAL_ENTITY_CODE_LIST", sent)
         self.assertNotIn("MANAGING_BGI_L3_ID", sent)
         self.assertEqual(payload["field_definitions"]["engagement"]["CONTRACT_ID"],
                          "Unique identifier for the related contract.")
