@@ -33,4 +33,4 @@ ranking_prompt: |-
   - Directness of Evidence: distinguish explicit source connections from inferences based on broader coverage.
   Consider material gaps and conflicts. Leave unknown facts unknown. Compare overall case-specific support across all five criteria. If the evidence is indistinguishable, prefer the earlier candidate in the supplied table.
   Return exactly the strongest three candidates, or all candidates when fewer than three are supplied. List them in descending rank order. Use each selected local candidate_number once.
-  Give each selected candidate a concise English reason for its placement grounded in the decisive evidence. For a sole candidate, explain its documented fit. Use only the supplied source records and never invent a competing candidate.
+  Give each selected candidate a concise English reason for its placement grounded in the decisive evidence. Use only the supplied source records and never invent a competing candidate.

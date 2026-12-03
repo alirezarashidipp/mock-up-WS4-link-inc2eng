@@ -27,7 +27,7 @@ Apply the first supported rule in this order.
 3. `POSSIBLY_LINKED` requires a concrete service fit and a material gap or conflict that prevents confirmation. Explain both the fit and the gap.
 4. `INSUFFICIENT_EVIDENCE` applies when the records cannot establish a concrete service fit or exclude the candidate. A supplier name alone falls here.
 
-After all decisions for the incident, compare only LINKED candidates on service alignment, component alignment, contractual scope specificity, geographic and temporal alignment, and directness of evidence. Assign the strongest three distinct candidates unique ranks in order, or rank all confirmed candidates when fewer than three qualify. Record an evidence-based reason for each placement. Other candidates have empty rank and reason cells.
+After all decisions for the incident, a single LINKED candidate receives `Rank 1` locally and its assessment rationale supplies the reason. With two or more LINKED candidates, compare them on service alignment, component alignment, contractual scope specificity, geographic and temporal alignment, and directness of evidence. Assign the strongest three distinct candidates unique ranks in order, or rank all confirmed candidates when fewer than three qualify. Record an evidence-based reason for each placement. Other candidates have empty rank and reason cells.
 
 Give one or two sentences explaining the decision and assign a confidence level of `LOW`, `MEDIUM` or `HIGH`.
 

@@ -63,7 +63,7 @@ Every assessment response contains an `incident_evidence_citation_strength` and 
 
 ## Ranking confirmed engagements
 
-After all assessment batches finish, the model compares only the distinct `LINKED` engagements for that incident. Five criteria guide the comparison.
+After all assessment batches finish, Linking counts distinct `LINKED` engagements across the incident. If exactly one is confirmed, Linking assigns `Rank 1` locally and copies its `link_rationale` into `link_rank_reason`. With two or more, the model compares the confirmed engagements on five criteria.
 
 | Criterion | Evidence the model compares |
 | --- | --- |
@@ -75,14 +75,14 @@ After all assessment batches finish, the model compares only the distinct `LINKE
 
 When the available evidence is indistinguishable, the prompt prefers first appearance in the candidate file.
 
-The ranking call uses the original source fields and the `LinkingRanking` response schema. With one to 20 confirmed engagements, a single request returns up to three in strongest-first order with an English reason for each placement. With more than 20, the three finalists from each comparison compete with up to 17 further candidates in the next request. Only the final selection is saved. Zero confirmed engagements require zero ranking requests.
+The ranking call uses the original source fields and the `LinkingRanking` response schema. With two to 20 confirmed engagements, a single request returns up to three in strongest-first order with an English reason for each placement. With more than 20, the three finalists from each comparison compete with up to 17 further candidates in the next request. Only the final selection is saved. Incidents with zero or one confirmed engagement require zero ranking requests.
 
 For example, 22 distinct candidates require two assessment requests. The number of additional ranking requests depends on the decisions.
 
 | Confirmed among the 22 | Additional ranking requests | Ranked output |
 | --- | --- | --- |
 | 0 | 0 | Both rank cells are blank on every row. |
-| 1 | 1 | The confirmed engagement receives `Rank 1` and a reason. |
+| 1 | 0 | Linking assigns `Rank 1` and uses the assessment rationale as the reason. |
 | 5 | 1 | Three receive ranks and reasons. All five keep `LINKED`. |
 | 22 | 2 | Compare 20, then compare their three finalists with the last two. Save the final three. |
 

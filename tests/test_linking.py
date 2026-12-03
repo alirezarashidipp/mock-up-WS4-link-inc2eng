@@ -103,7 +103,6 @@ class LinkingTests(TestCase):
         self.return_assessments(
             [assessment(3, "POSSIBLY_LINKED"), assessment(2, "NOT_LINKED"), affected],
             [assessment(1, "INSUFFICIENT_EVIDENCE")],
-            rankings=[[(1, "The contract covers the affected WAN service.")]],
         )
 
         linking.main(self.input, self.output)
@@ -118,7 +117,7 @@ class LinkingTests(TestCase):
         self.assertEqual(rows[3][len(SOURCE_HEADERS):], rows[5][len(SOURCE_HEADERS):])
         self.assertEqual(rows[4][len(SOURCE_HEADERS):], [""] * len(EXPECTED_COLUMNS))
         calls = self.client.chat.completions.parse.call_args_list
-        self.assertEqual(len(calls), 3)
+        self.assertEqual(len(calls), 2)
         self.assertEqual(rows[1][rows[0].index("link_rank")], "Rank 1")
         payload = json.loads(calls[0].kwargs["messages"][1]["content"])
         self.assertEqual(list(payload), ["incident", "field_definitions", "engagements"])
@@ -210,6 +209,29 @@ class LinkingTests(TestCase):
         strength = headers.index("incident_evidence_citation_strength")
         self.assertEqual({row[strength] for row in saved}, {"MODERATE"})
 
+    def test_single_link_across_30_engagements_needs_only_two_assessment_calls(self):
+        source = candidate_rows("001", 30)
+        source.append(source[-1].copy())
+        write_csv(self.input, [SOURCE_HEADERS, *source])
+        first_batch = [assessment(n) for n in range(1, 21)]
+        second_batch = [assessment(n) for n in range(1, 11)]
+        reason = "The contract covers repair of the affected WAN service."
+        second_batch[-1] = assessment(10, "LINKED")
+        second_batch[-1]["link_rationale"] = reason
+        self.return_assessments(first_batch, second_batch)
+
+        linking.main(self.input, self.output)
+        linking.main(self.input, self.output)
+
+        calls = self.client.chat.completions.parse.call_args_list
+        sizes = [len(json.loads(call.kwargs["messages"][1]["content"])["engagements"]["rows"]) for call in calls]
+        self.assertEqual(sizes, [20, 10])
+        self.connect.assert_called_once()
+        headers, *rows = read_csv(self.output)
+        self.assertEqual([row[:len(SOURCE_HEADERS)] for row in rows], source)
+        self.assertEqual([row[headers.index("link_rank")] for row in rows], [""] * 29 + ["Rank 1"] * 2)
+        self.assertEqual([row[headers.index("link_rank_reason")] for row in rows], [""] * 29 + [reason] * 2)
+
     def test_later_batch_cannot_confirm_a_link_it_reports_as_unsupported(self):
         source = candidate_rows("001", 21)
         write_csv(self.input, [SOURCE_HEADERS, *source])
@@ -274,7 +296,7 @@ class LinkingTests(TestCase):
         second = assessment(2, "LINKED")
         second["incident_evidence_citation"] = ["incident_description: WAN outage", "ENGAGEMENT_NAME"]
         second["engagement_evidence_citation"] = ["ENGAGEMENT_NAME", "unknown field"]
-        self.return_assessments([second, assessment(1)], rankings=[[(1, "Reported service fit.")]])
+        self.return_assessments([second, assessment(1)])
 
         linking.main(self.input, self.output)
         linking.main(self.input, self.output)
