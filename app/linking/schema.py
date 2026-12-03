@@ -1,4 +1,4 @@
-from typing import Literal
+from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -10,10 +10,12 @@ class EngagementAssessment(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
     candidate_number: int = Field(ge=1, description="Number assigned to this engagement in the request.")
-    incident_evidence_citation: list[str] = Field(
+    incident_evidence_citation: Optional[list[str]] = Field(
+        default=None,
         description="Exact column names from the incident whose populated values support or challenge this link. Use [] when none apply."
     )
-    engagement_evidence_citation: list[str] = Field(
+    engagement_evidence_citation: Optional[list[str]] = Field(
+        default=None,
         description="Exact column names from this engagement whose populated values support or challenge this link. Use [] when none apply."
     )
     engagement_evidence_citation_strength: Literal["UNSUPPORTED", "WEAK", "MODERATE", "STRONG"] = Field(

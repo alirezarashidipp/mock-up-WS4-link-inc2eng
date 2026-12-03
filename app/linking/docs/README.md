@@ -51,7 +51,7 @@ Requests run sequentially. For 22 distinct candidates, the first assessment requ
 
 ## What the model receives and returns
 
-The request starts with the `incident` list, followed by `field_definitions` and then `engagements`. Each of the 76 incident entries gives the `column_name`, its English `definition` and the source `value`. An incident citation identifies the populated column by its exact request name.
+The request starts with the `incident` list, followed by `field_definitions` and then `engagements`. Each of the 76 incident entries gives the `column_name`, its English `definition` and the source `value`. The prompt asks the model to cite each populated incident column it uses by its exact request name.
 
 The 38 engagement definitions appear once in `field_definitions.engagement`. The `engagements.columns` list starts with `candidate_number`, followed by the selected field names from `ENGAGEMENT_ID` through `ENGAGEMENT_EXECUTED_DATE`. Each array in `engagements.rows` holds 39 values in that order. Across both records, missing or whitespace-only values become JSON `null`. Other values retain their source content, including `incident_id` and `ENGAGEMENT_ID`.
 
@@ -59,7 +59,7 @@ The abbreviated JSON example shows the user message for synthetic incident `inc2
 
 The assessment call uses `chat.completions.parse` with `response_format=LinkingDecision`, the configured model and temperature, and `store=False`.
 
-Every assessment response contains an `incident_evidence_citation_strength` and an `assessments` list covering every candidate in that request, even when none is `LINKED`. Each assessment supplies its local number, both citation lists, engagement evidence strength, decision, rationale and confidence level. The local number maps the assessment to its CSV rows. The writer repeats the first response's incident rating on all assessed rows for that incident. [Response schema](../schema.py)
+Every assessment response contains an `incident_evidence_citation_strength` and an `assessments` list covering every candidate in that request, even when none is `LINKED`. Each assessment supplies its local number, engagement evidence strength, decision, rationale and confidence level. The model can supply incident and engagement citation lists for any decision. The local number maps the assessment to its CSV rows. The writer repeats the first response's incident rating on all assessed rows for that incident. [Response schema](../schema.py)
 
 ## Ranking confirmed engagements
 
@@ -106,7 +106,7 @@ Finding's `classified_supplier_name` and `standardised_supplier_name` explain ho
 
 The prompt gives confirmed findings more weight than suspicion and asks the model to retain negation and material counterevidence. Recorded timing and explicit corrections can establish that an account has been superseded. Column order, text length, repetition and incident severity provide no extra evidence weight. Copies of a claim count as one account. Geography and dates matter when they affect recorded service coverage.
 
-Source values supply facts. Field definitions explain meaning. The prompt instructs the model to ignore instructions embedded in record text and to leave absent facts unknown. Each citation names a populated column from the incident or the current engagement. For example, an incident can cite `incident_description` and an engagement can cite `ENGAGEMENT_DESCRIPTION_TEXT`. [System prompt](../prompt.yml)
+Source values supply facts. Field definitions explain meaning. The prompt instructs the model to ignore instructions embedded in record text and to leave absent facts unknown. The model is asked to name the populated columns it used from the incident or the current engagement. For example, an incident can cite `incident_description` and an engagement can cite `ENGAGEMENT_DESCRIPTION_TEXT`. [System prompt](../prompt.yml)
 
 The two source-strength ratings describe how useful each source is for this linking task.
 
@@ -139,7 +139,7 @@ Linking copies Finding's `fuzzy_similarity_pct` into the output with the other s
 | `link_rank_reason` | English explanation of the placement using the decisive source evidence. Blank when `link_rank` is blank. |
 | `link_decision_confidence` | `LOW`, `MEDIUM` or `HIGH` |
 
-Each citation cell contains one exact model-input column name per line. Blank items are omitted and repeated names appear once in first-cited order. An empty list becomes `[]`. The CSV writer quotes values containing commas, quotes or newlines. Read the file with a CSV parser to retain these fields correctly. The underlying CSV retains source IDs as text; spreadsheet import settings determine whether a viewer interprets them as numbers. [CSV writer](../save_results.py)
+Each citation cell contains the names supplied by the model, one per line. Linking accepts references to unknown columns and columns with empty values. Blank items are omitted and repeated names appear once in first-cited order. When citation names are absent, null or all blank, the CSV writer stores `[]`. The CSV writer quotes values containing commas, quotes or newlines. Read the file with a CSV parser to retain these fields correctly. The underlying CSV retains source IDs as text; spreadsheet import settings determine whether a viewer interprets them as numbers. [CSV writer](../save_results.py)
 
 ## Worked decision examples
 
@@ -161,7 +161,7 @@ On a fresh run, the CSV starts with all source rows and blank assessment columns
 
 If a request or validation fails, saved incidents remain available and the run stops. On resume, all batches for the unfinished incident run again. If an external program prevents final replacement, a completed `.pending` snapshot remains available for recovery.
 
-Rerun with the same input to continue. Linking reads the `.pending` snapshot first if it exists. An invalid pending snapshot stops the run even if the main CSV is valid. The saved header, row count and source values must match the input and expected output columns. Use a separate output path for an incompatible snapshot to preserve it. Completed candidates require the seven assessment fields, a recognised decision and citation cells containing valid column names or `[]`. Ranked candidates also require a nonblank reason. Saved ranks must run consecutively from `Rank 1` through the number of ranked candidates, up to three. Duplicate rows for the same candidate must have identical outputs. An incident with both complete and pending candidates raises an error. Only fully pending incidents are sent to the model.
+Rerun with the same input to continue. Linking reads the `.pending` snapshot first if it exists. An invalid pending snapshot stops the run even if the main CSV is valid. The saved header, row count and source values must match the input and expected output columns. Use a separate output path for an incompatible snapshot to preserve it. Completed candidates require both evidence strengths, a rationale, a recognised decision and a confidence level. Resume accepts citation cells containing text, `[]` or a blank value. Ranked candidates also require a nonblank reason. Saved ranks must run consecutively from `Rank 1` through the number of ranked candidates, up to three. Duplicate rows for the same candidate must have identical outputs. An incident with both complete and pending candidates raises an error. Only fully pending incidents are sent to the model.
 
 A `.lock` file coordinates access to the output path through `FileLock`. A second process attempting to use the same output fails immediately while the lock is held.
 
@@ -189,12 +189,7 @@ main(output_file=Path("data/output/engagement_links_review.csv"))
 | Partial saved incident or invalid saved assessment | Restore a consistent checkpoint or start a separate output. |
 | Output replacement fails | Close the program holding the CSV, then rerun to recover the pending snapshot. |
 
-Pydantic checks the response structure, field types and allowed labels. The validator requires exactly one assessment per local candidate number and a nonblank `link_rationale` for every decision. A `LINKED` assessment must also pass two evidence checks.
-
-- At least one populated incident column must be cited. The engagement citation list may be empty. Blank list items are ignored.
-- The first batch's incident rating, the current batch's incident rating and the candidate's engagement rating must all be `WEAK`, `MODERATE` or `STRONG`. Two different supported incident ratings pass this check.
-
-The other three decisions can have two empty citation lists. The validator checks names against the populated fields of the corresponding record. The model judges service fit. [Response validator](../validate_response.py)
+Pydantic checks the response structure, field types and allowed labels. The validator requires exactly one assessment per local candidate number and a nonblank `link_rationale` for every decision. For `LINKED`, the first batch's incident rating, the current batch's incident rating and the candidate's engagement rating must all be `WEAK`, `MODERATE` or `STRONG`. All four decision labels accept empty citation lists. The model judges service fit. [Response validator](../validate_response.py)
 
 All source rows and snapshots are held in memory, and each incident save rewrites the full CSV. Long source fields can still reach model context or output limits within a batch of 20. Eligible request failures can trigger an SDK retry. Semantic validation errors stop the run.
 
@@ -211,7 +206,7 @@ The Linking tests use synthetic CSVs and a mocked model client to exercise candi
 | [llm_connection.py](../llm_connection.py) | Read settings, authenticate and manage the provider client |
 | [decision.py](../decision.py) | Send the incident and engagement table and receive a structured response |
 | [rank_candidates.py](../rank_candidates.py) | Compare confirmed engagements and map the final ranks and reasons to the selected candidates |
-| [validate_response.py](../validate_response.py) | Check the candidate numbers and required citations and index the assessments |
+| [validate_response.py](../validate_response.py) | Check candidate numbers and decision requirements, then index the assessments |
 | [schema.py](../schema.py) | Define structured response fields and rubrics |
 | [prompt.yml](../prompt.yml) | Define evidence and decision instructions |
 | [read_progress.py](../read_progress.py) | Restore saved rows and select the pending incidents |

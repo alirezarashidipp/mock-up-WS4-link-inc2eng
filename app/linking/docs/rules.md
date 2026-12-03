@@ -8,7 +8,7 @@
 - Results are mapped by candidate number regardless of response order.
 - Every batch returns an incident rating. The first batch's rating is saved for every candidate in that incident.
 - Every decision requires a nonblank `link_rationale`.
-- For `LINKED`, the incident citation list must identify at least one populated incident column. The engagement citation list may be empty. Each list uses exact model-input column names from its own record. The writer receives each cited name once, in response order.
+- Both citation lists are optional for all four decision labels. The writer saves each nonblank name once, in response order, or `[]` when no names are supplied.
 - For `LINKED`, `UNSUPPORTED` in the first or current batch's incident rating, or in this candidate's engagement rating, causes the response to fail validation.
 - Duplicate source rows of the same candidate receive the same assessment.
 
@@ -23,7 +23,7 @@
 Apply the first supported rule in this order.
 
 1. `NOT_LINKED` requires evidence that excludes the candidate, such as a clear supplier identity conflict or incompatible service scope. Recognise the search alias recorded by Finding when comparing suppliers.
-2. `LINKED` requires defensible evidence from both records tying the incident to the documented engagement scope. Cite both sides and resolve material conflicts before confirming.
+2. `LINKED` requires defensible evidence from both records tying the incident to the documented engagement scope. Explain the fit and resolve material conflicts before confirming.
 3. `POSSIBLY_LINKED` requires a concrete service fit and a material gap or conflict that prevents confirmation. Explain both the fit and the gap.
 4. `INSUFFICIENT_EVIDENCE` applies when the records cannot establish a concrete service fit or exclude the candidate. A supplier name alone falls here.
 

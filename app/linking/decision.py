@@ -54,7 +54,7 @@ def request_decision(client, model, incident, engagements, definitions, prompt, 
                 f"{prompt}\nThe incident evidence strength was already rated {incident_strength}. "
                 "Use and return that same incident rating for this batch."
             )
-        batch_assessments = assessments_by_number(decision, incident, batch, incident_strength)
+        batch_assessments = assessments_by_number(decision, len(batch), incident_strength)
         for local_number, assessment in batch_assessments.items():
             number = start + local_number
             assessment["candidate_number"] = number

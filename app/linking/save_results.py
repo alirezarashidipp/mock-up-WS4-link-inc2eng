@@ -3,9 +3,10 @@ import os
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
+CITATION_COLUMNS = ("incident_evidence_citation", "engagement_evidence_citation")
+
 OUTPUT_COLUMNS = (
-    "incident_evidence_citation",
-    "engagement_evidence_citation",
+    *CITATION_COLUMNS,
     "incident_evidence_citation_strength",
     "engagement_evidence_citation_strength",
     "link_rationale",
@@ -20,8 +21,9 @@ def assessment_values(assessment):
     values = []
     for name in OUTPUT_COLUMNS:
         value = assessment[name]
-        if name in ("incident_evidence_citation", "engagement_evidence_citation"):
-            value = "\n".join(value) or "[]"
+        if name in CITATION_COLUMNS:
+            names = dict.fromkeys(item for item in (value or []) if item.strip())
+            value = "\n".join(names) or "[]"
         values.append("" if value is None else value)
     return values
 

@@ -252,7 +252,7 @@ class LinkingTests(TestCase):
     def test_linked_accepts_empty_engagement_citations_and_blank_list_items(self):
         write_csv(self.input, [SOURCE_HEADERS, *candidate_rows("001", 2)])
         first = assessment(1, "LINKED")
-        first["incident_evidence_citation"] = ["incident_description"]
+        first["incident_evidence_citation"] = [" "]
         second = assessment(2, "LINKED")
         second["incident_evidence_citation"] = [" ", "incident_description", "incident_id", "incident_description"]
         second["engagement_evidence_citation"] = ["ENGAGEMENT_NAME", ""]
@@ -262,59 +262,69 @@ class LinkingTests(TestCase):
 
         headers, *rows = read_csv(self.output)
         self.assertEqual([row[headers.index("link_decision")] for row in rows], ["LINKED", "LINKED"])
+        self.assertEqual(rows[0][headers.index("incident_evidence_citation")], "[]")
         self.assertEqual(rows[0][headers.index("engagement_evidence_citation")], "[]")
         self.assertEqual(rows[1][headers.index("incident_evidence_citation")], "incident_description\nincident_id")
         self.assertEqual(rows[1][headers.index("engagement_evidence_citation")], "ENGAGEMENT_NAME")
 
-    def test_citations_must_identify_populated_columns_of_the_assessed_record(self):
+    def test_citation_names_are_saved_without_matching_them_to_source_columns(self):
         source = candidate_rows("001", 2)
-        source[1][3] = ""
+        source[1][3] = ""  # Only the first candidate has a populated ENGAGEMENT_NAME.
         write_csv(self.input, [SOURCE_HEADERS, *source])
-        for side, invalid in [
-            ("incident", "incident_description: WAN outage"),
-            ("incident", "ENGAGEMENT_NAME"),
-            ("engagement", "WAN"),
-            ("engagement", "ENGAGEMENT_NAME"),
-        ]:
-            with self.subTest(side=side, invalid=invalid):
-                second = assessment(2)
-                second[f"{side}_evidence_citation"] = [invalid]
-                self.return_assessments([second, assessment(1)])
-                with self.assertRaisesRegex(ValueError, f"Invalid {side} citation"):
-                    linking.main(self.input, self.output)
-                self.assertEqual(read_csv(self.output)[1:], [row + [""] * len(EXPECTED_COLUMNS) for row in source])
+        second = assessment(2, "LINKED")
+        second["incident_evidence_citation"] = ["incident_description: WAN outage", "ENGAGEMENT_NAME"]
+        second["engagement_evidence_citation"] = ["ENGAGEMENT_NAME", "unknown field"]
+        self.return_assessments([second, assessment(1)], rankings=[[(1, "Reported service fit.")]])
 
-    def test_resume_rejects_saved_excerpt_without_rewriting_output(self):
+        linking.main(self.input, self.output)
+        linking.main(self.input, self.output)
+
+        headers, first_row, second_row = read_csv(self.output)
+        self.assertEqual(first_row[headers.index("engagement_evidence_citation")], "[]")
+        self.assertEqual(second_row[headers.index("incident_evidence_citation")],
+                         "incident_description: WAN outage\nENGAGEMENT_NAME")
+        self.assertEqual(second_row[headers.index("engagement_evidence_citation")],
+                         "ENGAGEMENT_NAME\nunknown field")
+        self.assertEqual(second_row[headers.index("link_rank")], "Rank 1")
+        self.connect.assert_called_once()
+
+    def test_resume_accepts_existing_citation_text_without_rewriting_output(self):
         source = candidate_rows("001", 1)[0]
         write_csv(self.input, [SOURCE_HEADERS, source])
         saved = ["incident_description: WAN outage", "[]", "WEAK", "WEAK", "Limited scope", "NOT_LINKED", "", "", "LOW"]
         original = [SOURCE_HEADERS + EXPECTED_COLUMNS, source + saved]
         write_csv(self.output, original)
-        with self.assertRaisesRegex(ValueError, "Invalid incident citation"):
-            linking.main(self.input, self.output)
+
+        linking.main(self.input, self.output)
+
         self.assertEqual(read_csv(self.output), original)
         self.connect.assert_not_called()
 
-    def test_linked_without_incident_evidence_stops_only_the_current_incident(self):
-        first = ["001", "Supplier mentioned", "01", "Support", ""]
-        second = ["002", "WAN outage", "02", "Monitoring", ""]
-        write_csv(self.input, [SOURCE_HEADERS, first, second])
-        unsupported_link = assessment(1, "LINKED")
-        unsupported_link["engagement_evidence_citation"] = ["ENGAGEMENT_NAME"]
-        self.return_assessments([assessment(1, "INSUFFICIENT_EVIDENCE")], [unsupported_link])
-        with self.assertRaisesRegex(ValueError, "LINKED candidate 1 needs an incident citation"):
-            linking.main(self.input, self.output)
-        saved = read_csv(self.output)
-        self.assertEqual(saved[1][saved[0].index("link_decision")], "INSUFFICIENT_EVIDENCE")
-        self.assertEqual(saved[2][len(SOURCE_HEADERS):], [""] * len(EXPECTED_COLUMNS))
+    def test_linked_without_citations_is_ranked_saved_and_skipped_on_resume(self):
+        write_csv(self.input, [SOURCE_HEADERS, *candidate_rows("001", 3)])
+        empty = assessment(1, "LINKED")
+        missing = assessment(2, "LINKED")
+        null = assessment(3, "LINKED")
+        for field in ("incident_evidence_citation", "engagement_evidence_citation"):
+            del missing[field]
+            null[field] = None
+        self.return_assessments([empty, missing, null], rankings=[[
+            (2, "The contract covers the affected router."),
+            (1, "The scope includes branch WAN."),
+            (3, "The service covers the region."),
+        ]])
 
-        self.return_assessments([assessment(1)])
         linking.main(self.input, self.output)
-        call = self.client.chat.completions.parse.call_args
-        payload = json.loads(call.kwargs["messages"][1]["content"])
-        values = {field["column_name"]: field["value"] for field in payload["incident"]}
-        self.assertEqual(values["incident_id"], "002")
-        self.assertEqual(self.client.chat.completions.parse.call_count, 3)
+        linking.main(self.input, self.output)
+
+        headers, *rows = read_csv(self.output)
+        self.assertEqual([row[headers.index("link_rank")] for row in rows], ["Rank 2", "Rank 1", "Rank 3"])
+        for row in rows:
+            self.assertEqual(row[headers.index("link_decision")], "LINKED")
+            self.assertEqual(row[headers.index("incident_evidence_citation")], "[]")
+            self.assertEqual(row[headers.index("engagement_evidence_citation")], "[]")
+        self.assertEqual(self.client.chat.completions.parse.call_count, 2)
+        self.connect.assert_called_once()
 
     def test_incident_top_three_cross_batch_boundaries_and_preserve_original_rows(self):
         source = candidate_rows("001", 24)
@@ -500,7 +510,7 @@ class LinkingTests(TestCase):
         source = ["001", "WAN outage", "01", "WAN", ""]
         write_csv(self.input, [SOURCE_HEADERS, source])
         columns = SOURCE_HEADERS + EXPECTED_COLUMNS
-        completed = ["[]", "[]", "STRONG", "WEAK", "Limited scope", "NOT_LINKED", "", "", "LOW"]
+        completed = ["", "", "STRONG", "WEAK", "Covered service", "LINKED", "Rank 1", "Direct fit", "HIGH"]
         pending = self.output.with_suffix(".csv.pending")
         write_csv(self.output, [columns, source + [""] * len(EXPECTED_COLUMNS)])
         write_csv(pending, [columns, source + completed])

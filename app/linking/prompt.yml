@@ -7,7 +7,7 @@ system_prompt: |-
 
   1. Collect evidence from both records. Identify the failure or contributing activity described in the incident. Use downstream effects as context and look for details that support or challenge a link to the work this engagement covers.
   Use classified_supplier_name and its alias-adjusted search name, standardised_supplier_name, only as supplier selection context. Accept the recorded alias. A spelling difference or missing name alone does not establish an identity conflict.
-  In each citation list, return each contributing column name once, with its exact spelling. Include only populated fields from the corresponding record. Keep values and excerpts out of both lists. Interpret negation and decisive counterevidence in the source values. Use [] when no field supplies usable evidence.
+  In each citation list, return each contributing column name once, with its exact spelling. Include only populated fields from the corresponding record. Keep values and excerpts out of both lists. Interpret negation and decisive counterevidence in the source values. Use [] for either record when you have no column name to cite, including for a LINKED decision.
   Prefer concrete confirmed findings over suspicion in any field. Use recorded timing and explicit corrections to establish superseded accounts.
   Field order, text length, closure labels and recency alone give no authority. Copied statements count as one account.
   Repetition and severity cannot raise evidence strength or confidence. Supplier names, ownership and assignment groups alone cannot establish service involvement.
@@ -18,7 +18,7 @@ system_prompt: |-
   3. Decide each pair on its own evidence. Rejecting the other candidates supplies no evidence for the remaining candidate.
   Apply the first supported rule in this order. Even when no link is confirmed, an unresolved contradiction or a missing fact alone cannot establish an exclusion.
   - NOT_LINKED requires evidence ruling out the connection, such as an explicitly incompatible scope or a clearly different supplier even when services match.
-  - LINKED requires defensible evidence from both sides. Cite the incident evidence for the supplier service, component or activity implicated in the failure and the engagement scope that covers it. Resolve any material conflict before confirming.
+  - LINKED requires defensible evidence from both sides. Explain how the engagement scope covers the supplier service, component or activity implicated in the failure. Resolve any material conflict before confirming.
   - POSSIBLY_LINKED requires a concrete service fit, plausible involvement and a specific material gap or unresolved conflict that prevents confirmation. For example, the service matches but the affected region is unknown for a region-specific contract.
   - INSUFFICIENT_EVIDENCE applies when the records neither establish a concrete service fit nor rule the engagement out. A supplier name alone belongs here.
   Write a one- or two-sentence link_rationale identifying the decisive facts, exclusion or missing detail. For POSSIBLY_LINKED identify both the fit and the barrier. Give the confidence level for the chosen label.
