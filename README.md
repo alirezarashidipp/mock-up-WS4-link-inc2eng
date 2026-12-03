@@ -27,6 +27,8 @@ python -m venv .venv
 
 For subsequent runs, use the last command.
 
+To search for a single supplier in the browser, run `.\.venv\Scripts\python.exe open_finding.py` from the project root. Press Ctrl+C in that terminal to stop the evaluator. [Evaluator guide](app/finding/eval_finding/README.md)
+
 ## Read the results
 
 Open `data/output/engagement_candidates.csv`. Finding selects rows whose `class` is exactly `SUPPLIER` and whose supplier name contains text. It skips the whole value `Unknown` regardless of case or surrounding whitespace. It cleans the incident name and every configured engagement search field, removing whole words such as `vendor`, `global` and `bureau`. It strips recognised legal endings such as `GmbH`, `Pte Ltd` and `Sdn Bhd` when a supplier name remains. It then applies whole-name YAML aliases to the incident name only. For example, `Vendor GCP` becomes `google` and matches `Google LLC`. The candidate file retains the original source values.
