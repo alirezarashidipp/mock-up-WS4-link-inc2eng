@@ -2,7 +2,7 @@ WORDS_TO_REMOVE = {
     # Common words in supplier names
     "a", "an", "and", "of", "on", "the",
     "holding", "holdings", "llm", "partners", "solution", "solutions",
-    "vendor", "global", "bureau",
+    "vendor", "global", "bureau", "group",
 
     # Legal terms and company suffixes
     "company", "corp", "corporation", "inc", "incorporated",

@@ -74,7 +74,7 @@ The incident name and each configured engagement search field use the following 
 
 | Set | Current contents |
 | --- | --- |
-| `WORDS_TO_REMOVE` (common words) | `a`, `an`, `and`, `of`, `on`, `the`, `holding`, `holdings`, `llm`, `partners`, `solution`, `solutions`, `vendor`, `global`, `bureau` |
+| `WORDS_TO_REMOVE` (common words) | `a`, `an`, `and`, `of`, `on`, `the`, `holding`, `holdings`, `llm`, `partners`, `solution`, `solutions`, `vendor`, `global`, `bureau`, `group` |
 | `WORDS_TO_REMOVE` (legal terms and company suffixes) | `company`, `corp`, `corporation`, `inc`, `incorporated`, `limited`, `llc`, `llp`, `ltd`, `plc` |
 | `LEGAL_NAME_ENDINGS` (terminal only) | `gmbh`, `sarl`, `ltda`, `pte ltd`, `pty ltd`, `pvt ltd`, `sdn bhd`, `sendirian berhad`. The five two-word endings also match their joined spellings as whole words. |
 | `SPECIAL_CHARACTERS` | Semicolons, commas, colon, Arabic semicolon and comma, round/square/curly brackets, hyphen/en dash/em dash, underscore, slash, backslash, vertical bar, and straight/curly double quotation marks |
