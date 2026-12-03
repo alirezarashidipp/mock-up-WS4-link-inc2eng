@@ -1,7 +1,11 @@
 # Acronyms and their expanded names
 gcp: google
 bt: british telecom
-amazon web services: aws
+aws: amazon
+
+# Service names and source spelling variants
+amazon web services: amazon
+google clould platfrom: google
 
 # Product names mapped to suppliers
 azure: microsoft

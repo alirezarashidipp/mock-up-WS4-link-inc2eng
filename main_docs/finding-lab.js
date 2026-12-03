@@ -18,7 +18,9 @@
     azure: 'microsoft',
     bt: 'british telecom',
     successfactors: 'sap',
-    'amazon web services': 'aws',
+    'amazon web services': 'amazon',
+    aws: 'amazon',
+    'google clould platfrom': 'google',
   });
   const separators = /[;,:؛،()[\]{}\-–—_/\\|"“”]/gu;
   const whitespace = /[\p{White_Space}\u001c-\u001f]+/u;

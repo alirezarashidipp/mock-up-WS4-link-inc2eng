@@ -208,7 +208,9 @@ class FindingTests(TestCase):
         cases = [
             ("Vendor G.C.P.", "Google Global LLC", "google", "EXACT"),
             ("SuccessFactors", "SAP (UK) LIMITED", "sap", "SUBSTRING"),
-            ("Amazon Web Services", "AWS", "aws", "EXACT"),
+            ("Amazon Web Services", "Amazon LLC", "amazon", "EXACT"),
+            ("AWS", "Amazon Web Services UK Ltd.", "amazon", "SUBSTRING"),
+            ("Google Clould Platfrom", "Google LLC", "google", "EXACT"),
             ("Equifax bureau", "Equifax Workforce Solutions LLC", "equifax", "SUBSTRING"),
             ("Vendoria GlobalNet Bureaucracy", "Vendoria GlobalNet Bureaucracy Ltd",
              "vendoria globalnet bureaucracy", "EXACT"),

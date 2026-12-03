@@ -90,7 +90,9 @@ gcp: Google
 azure: Microsoft
 bt: British Telecom
 successfactors: SAP
-amazon web services: AWS
+amazon web services: amazon
+aws: amazon
+google clould platfrom: google
 ```
 
 An alias applies once to a whole, nonempty cleaned incident name. For example, `Vendor G.C.P.` cleans to `gcp` and the alias gives the search name `google`. The longer name `GCP Support` keeps the search name `gcp support`. A later entry takes precedence when keys clean to the same name. [Alias file](../../../config/supplier_aliases.yml) · [Replacement functions](../replace_names.py)
