@@ -17,7 +17,7 @@ EVAL_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(EVAL_DIR.parents[2]))
 
 import finding
-from app.finding.eval_finding.search import search_supplier
+from app.finding.test_finding.search import search_supplier
 
 APP_ID = "ws4-finding-evaluator"
 

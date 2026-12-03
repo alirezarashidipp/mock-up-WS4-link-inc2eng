@@ -22,7 +22,9 @@ The entry point performs these steps in order.
 
 Paths are relative to the project root in `finding.py`. Python callers can supply `input_dir`, `output_file` and `columns_file` to `main()`. [Entry point](../../../finding.py)
 
-To try a single supplier interactively, run `.\.venv\Scripts\python.exe open_finding.py` from the project root and press Ctrl+C in the terminal when finished. The evaluator uses the same ranking and limit and displays the results in memory. [Evaluator guide](../eval_finding/README.md)
+To try a single supplier interactively, run `.\.venv\Scripts\python.exe open_finding.py` from the project root and press Ctrl+C in the terminal when finished. The evaluator uses the same ranking and limit and displays the results in memory. [Interactive tool guide](../test_finding/README.md)
+
+The sibling folder `app/finding/eval_finding/` is reserved for Finding evaluation work.
 
 ## Input files and formats
 

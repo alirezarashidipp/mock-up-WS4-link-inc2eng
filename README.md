@@ -27,7 +27,7 @@ python -m venv .venv
 
 For subsequent runs, use the last command.
 
-To search for a single supplier in the browser, run `.\.venv\Scripts\python.exe open_finding.py` from the project root. Press Ctrl+C in that terminal to stop the evaluator. [Evaluator guide](app/finding/eval_finding/README.md)
+To search for a single supplier in the browser, run `.\.venv\Scripts\python.exe open_finding.py` from the project root. Press Ctrl+C in that terminal to stop the evaluator. [Evaluator guide](app/finding/test_finding/README.md)
 
 ## Read the results
 
