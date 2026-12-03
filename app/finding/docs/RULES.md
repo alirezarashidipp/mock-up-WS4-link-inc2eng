@@ -5,7 +5,7 @@
 - Read UTF-8 CSVs from `data/input/` with unique, nonempty headers in row 1 or, for engagements, column 1. [CSV layouts and row checks](README.md#input-files-and-formats)
 - In `CLASSIFIED_INCIDENTS.csv`, require `class` to equal `SUPPLIER` exactly and skip `classified_supplier_name` if blank or equal to `Unknown` after trimming and case-folding.
 - `ENG_ALL.csv` requires `ENGAGEMENT_ID` and at least one header listed in `search_columns_eng`. The list controls search order. [Column mapping](../../../config/finding_columns.yml)
-- On both sides, lowercase names, delete periods, expand `&` to `and`, replace separators with spaces and drop whole stop words and legal terms, preserving digits and apostrophes. [Cleaning lists](README.md#incident-selection-and-shared-name-cleaning)
+- On both sides, lowercase names, delete periods, expand `&` to `and`, replace separators with spaces and strip listed terminal legal forms when a base name remains and drop whole stop words and legal terms, preserving digits and apostrophes. [Cleaning lists](README.md#incident-selection-and-shared-name-cleaning)
 - Apply the last matching whole-name alias once to the cleaned incident name only, then remove spaces to form and measure the query. [Aliases](../../../config/supplier_aliases.yml)
 
 ## Matching

@@ -5,6 +5,7 @@ from unittest import TestCase
 
 import yaml
 
+from app.finding.clean_names import clean_name
 from app.finding.clean_suppliers import clean_suppliers
 from app.finding.match_rows import find_matches
 from finding import COLUMNS, main, read_columns
@@ -33,6 +34,26 @@ class FindingTests(TestCase):
         columns["engagement"]["search_columns_eng"] = ["name A", "name B"]
         self.use_columns(columns)
         self.output = self.folder / "output" / "engagement_candidates.csv"
+
+    def test_legal_endings_require_a_base_name_and_the_end_of_the_field(self):
+        for ending in ("GmbH", "S.A.R.L.", "Ltda.", "Pte Ltd", "Pty Ltd", "Pvt Ltd",
+                       "Sdn. Bhd.", "Sendirian Berhad", "Pte.Ltd.", "PtyLtd", "PvtLtd", "SdnBhd", "SendirianBerhad"):
+            with self.subTest(ending=ending):
+                self.assertEqual(clean_name(f"Orion {ending}"), "orion")
+        for source, expected in [
+            ("Co-op", "co op"), ("SCA", "sca"), ("OrionGmbH", "oriongmbh"),
+            ("GmbH Services", "gmbh services"), ("Pte Network", "pte network"),
+            ("GmbH", "gmbh"), ("The GmbH", "gmbh"), ("Pte Ltd", "pte"),
+        ]:
+            with self.subTest(source=source):
+                self.assertEqual(clean_name(source), expected)
+
+    def test_legal_endings_match_on_both_sources_and_preserve_source_values(self):
+        rows = self.run_finding([("I1", "SUPPLIER", "Orion Pte Ltd")], [("E1", "Orion GmbH", "", "")])
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["match_type"], "EXACT")
+        self.assertEqual(rows[0]["classified_supplier_name"], "Orion Pte Ltd")
+        self.assertEqual(rows[0]["found_name_in_source"], "Orion GmbH")
 
     def use_columns(self, columns):
         self.columns_file.write_text(yaml.safe_dump(columns), encoding="utf-8")
