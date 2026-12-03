@@ -22,9 +22,9 @@ Search each available, nonempty cleaned `search_columns_eng` field in YAML order
 ## Deduplication
 
 - Keep the strongest full row for every distinct `(incident_id, ENGAGEMENT_ID)` pair using `EXACT` > `SUBSTRING` > `FUZZY`.
-- Ties go to the first matching source row, then the first tied column in `search_columns_eng` order.
+- Between fuzzy matches, keep the highest recorded similarity. Ties go to the first matching source row, then the first tied column in `search_columns_eng` order.
 - A missing or blank ID uses its source-row position for deduplication.
-- Pairs stay in first-match order even when a later row wins.
+- Keep at most 140 unique engagements per incident in method priority order, sorting fuzzy matches by descending recorded similarity. Equally ranked pairs stay in first-match order. If at least 140 distinct IDs match exactly, the first 140 exact matches fill the output for that incident.
 
 ## Output in `data/output/`
 

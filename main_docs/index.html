@@ -57,7 +57,7 @@
       </section>
       <section id="finding" class="scene" aria-labelledby="finding-title" hidden>
         <div class="scene-head">
-          <div><p class="eyebrow">Finding · High recall</p><h2 id="finding-title">Find every lead.</h2></div>
+          <div><p class="eyebrow">Finding · High recall</p><h2 id="finding-title">Which engagements reach Linking?</h2></div>
           <div class="finding-guide-access"><span class="output-name">engagement_candidates.csv</span><a href="finding-rules.html">Explore Finding rules →</a></div>
         </div>
         <div class="register-card">
@@ -65,6 +65,7 @@
           <div class="register-graphic" id="register-graphic" aria-hidden="true"></div>
           <div class="register-query"><span class="small-label">Supplier query</span><strong>Cisco</strong></div>
         </div>
+        <p class="note">Finding keeps the strongest match for each engagement ID, then returns up to 140 per incident. Exact matches come first, followed by substring matches and fuzzy matches in descending similarity order.</p>
         <table class="records finding-records">
           <caption class="sr-only">Finding candidates for Cisco</caption>
           <thead><tr><th scope="col">Engagement ID</th><th scope="col">Supplier in source</th><th scope="col">Match type</th><th scope="col">Fuzzy similarity (%)</th><th scope="col">Name clue</th></tr></thead>
@@ -72,7 +73,7 @@
         </table>
       </section>
       <section id="linking" class="scene" aria-labelledby="linking-title" hidden>
-        <div class="scene-head"><div><p class="eyebrow">LLM linking · High precision</p><h2 id="linking-title">Which engagements cover the failure?</h2></div><span class="output-name">engagement_links.csv</span></div>
+        <div class="scene-head"><div><p class="eyebrow">LLM linking · High precision</p><h2 id="linking-title">Which engagements cover the failure?</h2></div><div class="finding-guide-access"><span class="output-name">engagement_links.csv</span><a href="../app/linking/docs/output-columns.html">View the nine output columns →</a></div></div>
         <p class="prompt" id="linking-prompt">Mark any leads before revealing the evidence.</p>
         <table class="records link-records">
           <caption class="sr-only">Independent candidate assessments</caption>
@@ -117,7 +118,7 @@
 
         <section class="map-stage" aria-labelledby="map-finding-title">
           <h2 id="map-finding-title">Finding <span>High recall</span></h2>
-          <p class="map-count"><strong id="map-found-count">5</strong><span>candidates</span></p>
+          <p class="map-count"><strong id="map-found-count">5</strong><span>candidates · up to 140 per incident</span></p>
           <div class="map-candidates" id="map-candidates" role="group" aria-label="Select a candidate to inspect its evidence"></div>
         </section>
 
@@ -135,7 +136,7 @@
       <section class="map-evidence" id="map-evidence" aria-label="Evidence for the selected engagement" tabindex="-1">
         <header><h2>Selected engagement</h2><strong id="map-evidence-id"></strong><span id="map-evidence-supplier"></span></header>
         <div><h3>Engagement scope</h3><p id="map-scope"></p></div>
-        <div><h3>LLM assessment <span id="map-verdict"></span></h3><p id="map-reason"></p></div>
+        <div><h3>LLM assessment <span id="map-verdict"></span></h3><p id="map-reason"></p><p id="map-rank-reason" hidden></p></div>
         <button class="map-return" id="map-return" type="button">↑ Back to candidates</button>
       </section>
       <p class="sr-only" id="map-announcement" role="status"></p>
@@ -151,8 +152,8 @@
       <tr><th scope="row">SUBSTRING</th><td>5+</td><td>Anywhere, ignoring spaces</td><td>Cisco → Fran<mark>cisco</mark></td></tr>
       <tr><th scope="row">FUZZY</th><td>5+</td><td>Levenshtein ≥ 50% on one or more adjacent words</td><td>Cisco → misco (80%)</td></tr>
     </tbody></table>
-    <p class="note footnote">Each incident–engagement pair keeps its strongest match: EXACT → SUBSTRING → FUZZY.</p>
-    <p class="finding-guide-access"><a href="finding-rules.html">Open the interactive Finding guide →</a></p>
+    <p class="note footnote">Each engagement ID contributes its strongest match. Finding keeps up to 140 per incident, with EXACT first, then SUBSTRING, then FUZZY by descending recorded score. Equally ranked IDs keep their first-match order.</p>
+    <p class="finding-guide-access"><a href="finding-rules.html#ranking">Explore candidate ranking →</a></p>
   </dialog>
 </body>
 </html>

@@ -2,13 +2,13 @@
 
 ## Code rules
 
-- Each request contains one incident and up to 5 distinct engagement candidates.
+- Each request contains one incident and up to 20 distinct engagement candidates.
 - Each supplied `candidate_number` must appear exactly once in the response.
 - Candidate numbers run from 1 to the number of candidates in the current batch.
 - Results are mapped by candidate number regardless of response order.
 - Every batch returns an incident rating. The first batch's rating is saved for every candidate in that incident.
 - Every decision requires a nonblank `link_rationale`.
-- For `LINKED`, at least one incident excerpt must contain text. The engagement citation list may be empty. Blank entries are allowed in either list.
+- For `LINKED`, the incident citation list must identify at least one populated incident column. The engagement citation list may be empty. Each list uses exact model-input column names from its own record. The writer receives each cited name once, in response order.
 - For `LINKED`, `UNSUPPORTED` in the first or current batch's incident rating, or in this candidate's engagement rating, causes the response to fail validation.
 - Duplicate source rows of the same candidate receive the same assessment.
 
@@ -16,7 +16,7 @@
 
 ## Prompt rules
 
-- Supplier attribution is established. Identify which engagements cover the supplier service, component or activity implicated in the failure. Gather excerpts from each source and rate its evidence.
+- Supplier attribution is established. Identify which engagements cover the supplier service, component or activity implicated in the failure. Read the source values, list the contributing column names and rate each record’s evidence.
 - The relevant engagement may be outside the list. Zero, one or several candidates may be confirmed.
 - Assess each candidate on its own evidence, even a sole candidate. Eliminating other candidates supplies no evidence for the one that remains.
 
@@ -27,6 +27,8 @@ Apply the first supported rule in this order.
 3. `POSSIBLY_LINKED` requires a concrete service fit and a material gap or conflict that prevents confirmation. Explain both the fit and the gap.
 4. `INSUFFICIENT_EVIDENCE` applies when the records cannot establish a concrete service fit or exclude the candidate. A supplier name alone falls here.
 
-Give one or two sentences explaining the decision and one sentence explaining its confidence level.
+After all decisions for the incident, compare only LINKED candidates on service alignment, component alignment, contractual scope specificity, geographic and temporal alignment, and directness of evidence. Assign the strongest three distinct candidates unique ranks in order, or rank all confirmed candidates when fewer than three qualify. Record an evidence-based reason for each placement. Other candidates have empty rank and reason cells.
+
+Give one or two sentences explaining the decision and assign a confidence level of `LOW`, `MEDIUM` or `HIGH`.
 
 [Prompt](../prompt.yml) · [Full Linking guide](README.md)

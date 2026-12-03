@@ -14,6 +14,8 @@
       summary: '1–4 characters require a whole word. From 5 characters, the query can appear inside or across words.' },
     { id: 'fuzzy', label: 'Match priority 3', title: 'How close is close enough?',
       summary: 'For queries of 5+ characters, compare consecutive reference words. The first score at or above ' + thresholdLabel + ' passes.' },
+    { id: 'ranking', label: 'Candidate selection', title: 'Which 140 engagements are kept?',
+      summary: 'Each ID keeps its strongest match. Rank EXACT first, then SUBSTRING, then FUZZY by highest recorded score.' },
   ];
   const examples = {
     prepare: [
@@ -196,8 +198,12 @@
     byId('next-rule').firstChild.textContent = chapter === chapters.length - 1 ? 'Start again ' : 'Next rule ';
     const prep = config.id === 'prepare';
     byId('prepare-body').hidden = !prep;
-    byId('match-body').hidden = prep;
+    const ranking = config.id === 'ranking';
+    byId('ranking-body').hidden = !ranking;
+    byId('match-body').hidden = prep || ranking;
     byId('fuzzy-info').hidden = config.id !== 'fuzzy';
+    if (focusTitle) byId('guide-title').focus({ preventScroll: true });
+    if (ranking) return;
     const choice = selected.get(config.id) ?? 0;
     const change = index => {
       selected.set(config.id, index);
@@ -206,7 +212,6 @@
     };
     drawChoices(byId(prep ? 'prepare-choices' : 'match-choices'), examples[config.id], choice, change);
     change(choice);
-    if (focusTitle) byId('guide-title').focus({ preventScroll: true });
   }
 
   byId('compare-form').addEventListener('submit', event => {

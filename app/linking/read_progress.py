@@ -1,7 +1,9 @@
 import csv
 from typing import get_args
 
+from .rank_candidates import MAX_RANKED
 from .schema import LinkDecision
+from .validate_response import citation_columns
 
 
 def read_progress(path, headers, source_rows, output_columns):
@@ -36,7 +38,7 @@ def read_saved_rows(path, source_headers, source_rows, output_columns):
     return rows
 
 
-def saved_candidate_state(rows, row_numbers, source_width, output_columns):
+def saved_candidate_state(rows, row_numbers, source_width, output_columns, incident, engagement):
     first_number = row_numbers[0]
     values = rows[first_number - 2][source_width:]
     for number in row_numbers[1:]:
@@ -48,8 +50,20 @@ def saved_candidate_state(rows, row_numbers, source_width, output_columns):
     assessment = dict(zip(output_columns, values))
     if assessment["link_decision"] not in get_args(LinkDecision):
         raise ValueError(f"Invalid saved decision at CSV row {first_number}.")
-    if "" in values:
+    rank = assessment.pop("link_rank")
+    reason = assessment.pop("link_rank_reason")
+    if rank or reason:
+        if assessment["link_decision"] != "LINKED" or not rank or not reason.strip():
+            raise ValueError(f"Invalid saved rank or reason at CSV row {first_number}.")
+    if "" in assessment.values():
         raise ValueError(f"Incomplete saved assessment at CSV row {first_number}.")
+    for source, record in (("incident", incident), ("engagement", engagement)):
+        cell = assessment[f"{source}_evidence_citation"]
+        if cell == "[]":
+            continue
+        names = cell.split("\n")
+        if citation_columns(names, record, source) != names:
+            raise ValueError(f"Invalid saved {source} citation at CSV row {first_number}.")
     return "complete"
 
 
@@ -57,11 +71,23 @@ def pending_incidents(cases, rows, source_width, output_columns):
     unfinished = []
     for incident, candidates in cases.values():
         states = set()
-        for _, row_numbers in candidates.values():
-            state = saved_candidate_state(rows, row_numbers, source_width, output_columns)
+        ranks = []
+        linked_count = 0
+        for engagement, row_numbers in candidates.values():
+            state = saved_candidate_state(rows, row_numbers, source_width, output_columns, incident, engagement)
             states.add(state)
+            if state == "complete":
+                row = rows[row_numbers[0] - 2]
+                if row[source_width + output_columns.index("link_decision")] == "LINKED":
+                    linked_count += 1
+                    rank = row[source_width + output_columns.index("link_rank")]
+                    if rank:
+                        ranks.append(rank)
         if len(states) > 1:
             raise ValueError(f"Partial saved incident {incident['incident_id']}.")
+        expected = [f"Rank {n}" for n in range(1, min(linked_count, MAX_RANKED) + 1)]
+        if sorted(ranks) != expected:
+            raise ValueError(f"Invalid saved ranking for incident {incident['incident_id']}.")
         if "complete" not in states:
             unfinished.append((incident, candidates))
     return unfinished

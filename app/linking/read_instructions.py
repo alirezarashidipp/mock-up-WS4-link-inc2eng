@@ -8,12 +8,12 @@ from .fields import ENGAGEMENT_FIELDS, INCIDENT_FIELDS
 CONFIG_DIR = Path(__file__).resolve().parents[2] / "config"
 
 
-def read_prompt(path):
+def read_prompt(path, key="system_prompt"):
     with path.open(encoding="utf-8-sig") as stream:
         settings = yaml.safe_load(stream)
-    prompt = settings.get("system_prompt") if isinstance(settings, dict) else None
+    prompt = settings.get(key) if isinstance(settings, dict) else None
     if not isinstance(prompt, str) or not prompt.strip():
-        raise ValueError(f"{path.name} requires a nonblank system_prompt.")
+        raise ValueError(f"{path.name} requires a nonblank {key}.")
     return prompt
 
 

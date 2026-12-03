@@ -11,10 +11,10 @@ class EngagementAssessment(BaseModel):
 
     candidate_number: int = Field(ge=1, description="Number assigned to this engagement in the request.")
     incident_evidence_citation: list[str] = Field(
-        description="Zero or more incident excerpts supporting or challenging this link, each as 'column_name: verbatim excerpt'."
+        description="Exact column names from the incident whose populated values support or challenge this link. Use [] when none apply."
     )
     engagement_evidence_citation: list[str] = Field(
-        description="Zero or more excerpts from this candidate's source record, each as 'column_name: verbatim excerpt'."
+        description="Exact column names from this engagement whose populated values support or challenge this link. Use [] when none apply."
     )
     engagement_evidence_citation_strength: Literal["UNSUPPORTED", "WEAK", "MODERATE", "STRONG"] = Field(
         description=(
@@ -39,13 +39,22 @@ class EngagementAssessment(BaseModel):
         min_length=1,
         description="In one or two English sentences, explain the decisive evidence, exclusion or material gap for this candidate's decision."
     )
-    link_decision_confidence_reason: str = Field(
-        min_length=1,
-        description="One sentence identifying the evidence, conflict or gap that warrants the confidence level for this decision."
-    )
     link_decision_confidence: Literal["LOW", "MEDIUM", "HIGH"] = Field(
         description="Confidence in the appropriateness of this pair's decision. LOW for substantial doubt, MEDIUM for meaningful doubt, HIGH for little remaining doubt. Any justified label, including POSSIBLY_LINKED or NOT_LINKED, can receive HIGH. These are qualitative judgments."
     )
+
+
+class RankedEngagement(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    candidate_number: int = Field(ge=1, description="Local candidate number from the ranking request.")
+    link_rank_reason: str = Field(min_length=1, description="Evidence explaining this placement in English.")
+
+
+class LinkingRanking(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    ranked: list[RankedEngagement] = Field(description="Up to three distinct candidates, strongest first.")
 
 
 class LinkingDecision(BaseModel):

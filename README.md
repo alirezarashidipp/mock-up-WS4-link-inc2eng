@@ -37,11 +37,11 @@ Finding writes one CSV. Filter its `finding_status` column to see the outcome fo
 
 | `finding_status` | Rows in `engagement_candidates.csv` |
 | --- | --- |
-| `MATCHED` | One row per matching engagement ID, with original values from both sources. |
+| `MATCHED` | Up to 140 unique engagement IDs per incident, with original values from both sources. |
 | `NO_MATCH` | One row for an incident with a usable search name and zero matching engagements. The original incident and its search name are retained. |
 | `INVALID_NAME` | One row when the selected incident has an empty search name after cleaning and alias replacement. The original incident is retained. |
 
-For both incident-only statuses, the engagement fields and match details are empty except for the search name when available. On a matched row, Finding keeps the strongest method in the order `EXACT`, `SUBSTRING`, `FUZZY`. The first source record wins a tie. [Candidate deduplication rules](app/finding/docs/README.md#candidate-deduplication)
+For both incident-only statuses, the engagement fields and match details are empty except for the search name when available. Finding keeps the strongest match per engagement ID, then selects up to 140 IDs per incident. It ranks `EXACT` first, then `SUBSTRING`, then `FUZZY` by descending recorded similarity. Equally ranked IDs retain their first-match order. [Candidate deduplication rules](app/finding/docs/README.md#candidate-deduplication)
 
 - `standardised_supplier_name` holds the incident name used in the comparison.
 - `matched_supplier_column` identifies the field that produced the retained match. When fields in the same row tie on method, the first in YAML order wins.
@@ -51,16 +51,16 @@ For both incident-only statuses, the engagement fields and match details are emp
 
 ## Link incidents to engagements
 
-1. Place the Finding output at `data/output/engagement_candidates.csv`. Linking groups `MATCHED` rows by `incident_id` for assessment. It copies `NO_MATCH` and `INVALID_NAME` rows to its output in source order with eight empty assessment fields.
+1. Place the Finding output at `data/output/engagement_candidates.csv`. Linking groups `MATCHED` rows by `incident_id` for assessment. It copies `NO_MATCH` and `INVALID_NAME` rows to its output in source order with nine empty assessment fields.
 2. Configure the existing OpenAI or Azure OpenAI connection in the project-root `.env`. See [.env.example](.env.example) for the provider settings and `LLM_TEMPERATURE`. Use a model or deployment that supports structured outputs and the configured temperature.
 3. Run `.\.venv\Scripts\python.exe linking.py` from the project root.
 
-Linking sends up to 5 distinct engagements from one incident per request. Requests run sequentially and repeat the incident in each batch. Both OpenAI and Azure OpenAI use a 180-second SDK request timeout.
+Linking sends up to 20 distinct engagements from one incident per request. Requests run sequentially and repeat the incident in each batch. Both OpenAI and Azure OpenAI use a 180-second SDK request timeout.
 
-For example, if an Amazon name match returns 22 distinct engagements across hosting, connectivity and backup, Linking sends four requests with five candidates each and a final request with two. Each request contains the incident, the engagement field definitions and the candidate records for that batch. Each of the 76 incident fields carries its column name, definition and value, including the classified supplier name and the search name after aliases. The request lists `candidate_number` and the 38 engagement fields once in `engagements.columns`. Each array in `engagements.rows` holds one candidate's values in that order. A clear supplier identity conflict yields `NOT_LINKED` even when services match. [LLM input columns](app/linking/docs/input-fields.md)
+For example, if an Amazon name match returns 22 distinct engagements across hosting, connectivity and backup, Linking assesses 20 candidates in the first request and two in the second. If five are confirmed, one further request ranks those five and returns the strongest three. Each request contains the incident, the engagement field definitions and the candidate records for that batch. Each of the 76 incident fields carries its column name, definition and value, including the classified supplier name and the search name after aliases. The request lists `candidate_number` and the 38 engagement fields once in `engagements.columns`. Each array in `engagements.rows` holds one candidate's values in that order. A clear supplier identity conflict yields `NOT_LINKED` even when services match. [LLM input columns](app/linking/docs/input-fields.md)
 
 For each candidate, Linking gathers evidence about the supplier service implicated in the failure and the engagement's scope, rates the quality of each source, and records a decision and its rationale. `LINKED` requires defensible evidence from both records. `POSSIBLY_LINKED` requires a concrete service fit and a specific gap or conflict that prevents confirmation. `NOT_LINKED` requires evidence that excludes the candidate. `INSUFFICIENT_EVIDENCE` applies when the available information cannot establish or exclude a service fit, including when only the supplier name matches.
 
 The prompt prioritises recorded findings, accounts for material conflicts and treats repeated claims as one account. The rationale identifies the decisive fact, conflict or missing detail. Incident evidence strength reflects how clearly the incident record identifies the supplier service implicated in the failure. A downstream impact alone is `WEAK`. Decision confidence is assessed separately.
 
-Open `data/output/engagement_links.csv`. The CSV contains the original candidate rows and columns in source order, followed by eight assessment columns. The CSV is saved after each incident. Rerun with the same input to continue from the first pending incident. [Output columns and recovery](app/linking/docs/README.md)
+Open `data/output/engagement_links.csv`. The CSV contains the original candidate rows and columns in source order, followed by nine assessment columns. The two citation columns list the exact source column names used as evidence, one name per line. The model ranks up to three confirmed engagements per incident using service fit, component fit, contractual scope, location and dates, and directness of evidence. Only these engagements receive a rank and reason. The CSV is saved after ranking succeeds. Rerun with the same input to continue from the first pending incident. [Output columns and recovery](app/linking/docs/README.md)

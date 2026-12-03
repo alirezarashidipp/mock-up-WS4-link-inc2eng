@@ -55,14 +55,14 @@
     <li>
       <h2>Recover spelling errors with fuzzy matching</h2>
       <p>The Python library <code>fuzzy-match==0.0.1</code> provides <strong>Levenshtein similarity</strong>. It scores how many character insertions, deletions or substitutions separate two names, relative to the longer name. This gives a repeatable way to catch typos.</p>
-      <p>For a search name of at least <strong>5 characters</strong>, Finding compares it with adjacent whole words in the engagement field. A score of <strong>50% or higher</strong> qualifies.</p>
+      <p>For a search name of at least <strong>5 characters</strong>, Finding compares it with adjacent whole words in the engagement field. The first word sequence scoring <strong>50% or higher</strong> supplies the recorded score for that field.</p>
       <p class="example"><code>Microsfot</code> against cleaned <code>Microsoft Ltd</code> → two edits in nine letters → <strong>FUZZY</strong> with <code>77.78</code> in <code>fuzzy_similarity_pct</code>.</p>
       <p>A lower threshold catches more typos but can also admit unrelated suppliers with similar names. A higher threshold can miss genuine spelling variants.</p>
     </li>
     <li>
-      <h2>Save all Finding results</h2>
-      <p><code>engagement_candidates.csv</code> contains one <code>MATCHED</code> row per incident and matching engagement ID. The strongest method wins, with the first source record winning a tie. A selected incident with zero candidates gets one row with empty engagement fields. Its status is <code>NO_MATCH</code> for a usable name or <code>INVALID_NAME</code> for an empty search name.</p>
-      <p class="example">If one incident matches three engagements and another matches none, the CSV has four rows. Linking assesses the three matched rows.</p>
+      <h2>Rank and save up to 140 engagements per incident</h2>
+      <p><code>engagement_candidates.csv</code> contains up to 140 distinct engagements per incident. Each ID keeps its strongest match. Exact matches come first, followed by substring matches and then fuzzy matches in descending score order. Equally ranked IDs keep their first-match order. A selected incident with zero candidates gets one row with empty engagement fields. Its status is <code>NO_MATCH</code> for a usable name or <code>INVALID_NAME</code> for an empty search name.</p>
+      <p class="example">With 100 exact, 30 substring and 25 fuzzy matches across distinct engagement IDs, Linking receives 100 exact matches, 30 substring matches and the 10 highest-scoring fuzzy matches.</p>
     </li>
   </ol>
   <a href="matching.html">Explore 12 worked matching examples →</a>

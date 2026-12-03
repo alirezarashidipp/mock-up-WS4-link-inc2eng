@@ -17,7 +17,7 @@
   </div></header>
   <main class="page">
     <header class="guide-hero">
-      <div><p class="hero-kicker"><i aria-hidden="true"></i> Supplier name matching</p><h1>Finding rules</h1><p class="deck">How Finding cleans and matches supplier names.</p></div>
+      <div><p class="hero-kicker"><i aria-hidden="true"></i> Supplier name matching</p><h1>Finding rules</h1><p class="deck">How Finding matches supplier names and selects up to 140 engagements per incident.</p></div>
       <div class="hero-specimen" aria-hidden="true">
         <span class="specimen-label">Query</span><span class="glyph-spacer"></span><b class="glyph-run query-glyphs">cisco</b>
         <span class="specimen-label">Source</span><b class="glyph-run dim-glyphs">fran</b><b class="glyph-run source-glyphs">cisco</b>
@@ -29,6 +29,7 @@
         <a href="#exact"><span>02</span>Exact match</a>
         <a href="#substring"><span>03</span>Substring</a>
         <a href="#fuzzy"><span>04</span>Fuzzy match</a>
+        <a href="#ranking"><span>05</span>Rank candidates</a>
       </nav>
       <div class="guide-body">
         <section class="guide-panel" aria-labelledby="guide-title">
@@ -45,8 +46,20 @@
             </details>
             <details class="field-note"><summary>Which input rows and fields are searched?</summary>
               <p><b>CLASSIFIED_INCIDENTS.csv</b> · Select the exact class SUPPLIER; skip a blank name or the whole value Unknown, ignoring case and surrounding spaces.</p>
-              <p><b>ENG_ALL.csv</b> · Read the engagement ID and each available nonempty field in configured order. Examples here use THIRD_PARTY_NAME, then THIRD_PARTY_NORMALISED_NAME.</p>
+              <p><b>ENG_ALL.csv</b> · Read the engagement ID and each available nonempty field in configured order. The configured order is THIRD_PARTY_NAME, THIRD_PARTY_NORMALISED_NAME, then PRAD_NAME.</p>
             </details>
+          </div>
+          <div id="ranking-body" hidden>
+            <table class="records prep-table">
+              <caption>Example for one incident after duplicate engagement IDs are removed</caption>
+              <thead><tr><th scope="col">Match type</th><th scope="col">Unique IDs</th><th scope="col">Kept</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">EXACT</th><td>100</td><td>100</td></tr>
+                <tr><th scope="row">SUBSTRING</th><td>30</td><td>30</td></tr>
+                <tr><th scope="row">FUZZY</th><td>25</td><td>10 highest scores</td></tr>
+              </tbody>
+            </table>
+            <p class="guide-summary">If 140 IDs match exactly, they fill every place. For equally ranked IDs, the first match in the input decides their order. With fewer than 140 qualifying IDs, all are retained.</p>
           </div>
           <div id="match-body" hidden>
             <div class="choices" aria-label="Comparison examples" role="group" id="match-choices"></div>

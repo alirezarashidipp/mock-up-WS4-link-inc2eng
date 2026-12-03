@@ -5,7 +5,7 @@ from .schema import LinkingDecision
 from .validate_response import assessments_by_number
 
 
-MAX_ENGAGEMENTS_PER_REQUEST = 5
+MAX_ENGAGEMENTS_PER_REQUEST = 20
 
 
 def source_value(record, field):
@@ -47,14 +47,14 @@ def request_decision(client, model, incident, engagements, definitions, prompt, 
             "field_definitions": {"engagement": definitions["engagement"]},
             "engagements": build_engagement_table(batch),
         }
-        decision = _request_batch(client, model, payload, batch_prompt, temperature)
+        decision = request_structured_response(client, model, payload, batch_prompt, temperature, LinkingDecision)
         if incident_strength is None:
             incident_strength = decision.incident_evidence_citation_strength
             batch_prompt = (
                 f"{prompt}\nThe incident evidence strength was already rated {incident_strength}. "
                 "Use and return that same incident rating for this batch."
             )
-        batch_assessments = assessments_by_number(decision, len(batch), incident_strength)
+        batch_assessments = assessments_by_number(decision, incident, batch, incident_strength)
         for local_number, assessment in batch_assessments.items():
             number = start + local_number
             assessment["candidate_number"] = number
@@ -62,14 +62,14 @@ def request_decision(client, model, incident, engagements, definitions, prompt, 
     return assessments
 
 
-def _request_batch(client, model, payload, prompt, temperature):
+def request_structured_response(client, model, payload, prompt, temperature, schema):
     response = client.chat.completions.parse(
         model=model,
         messages=[
             {"role": "system", "content": prompt},
             {"role": "user", "content": json.dumps(payload, ensure_ascii=False, default=str)},
         ],
-        response_format=LinkingDecision,
+        response_format=schema,
         temperature=temperature,
         store=False,
     )

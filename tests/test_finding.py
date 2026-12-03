@@ -74,11 +74,37 @@ class FindingTests(TestCase):
                       for row in rows if row[self.incident["identifier"]] == incident_id]
             self.assertEqual(actual, [
                 ("01", "EXACT", "Microsoft Ltd.", self.search_fields[1], "first exact", ""),
-                ("02", "SUBSTRING", "Microsoft UK", self.search_fields[1], "substring", ""),
-                ("03", "FUZZY", "Microsfot", self.search_fields[0], "fuzzy", "77.78"),
                 ("04", "EXACT", "Microsoft", self.search_fields[0], "exact tie across fields", ""),
+                ("02", "SUBSTRING", "Microsoft UK", self.search_fields[1], "substring", ""),
                 ("05", "SUBSTRING", "Microsoft UK", self.search_fields[0], "substring tie across fields", ""),
+                ("03", "FUZZY", "Microsfot", self.search_fields[0], "fuzzy", "77.78"),
             ])
+
+    def test_exact_matches_fill_the_limit_independently_for_each_incident(self):
+        incidents = [("I1", "SUPPLIER", "Cisco"), ("I2", "SUPPLIER", "Cisco")]
+        engagements = [("F", "Syscom", "", ""), ("S", "Cisco UK", "", "")]
+        exact_ids = [f"E{number}" for number in range(141)]
+        engagements.extend((key, "Cisco", "", "") for key in exact_ids)
+        rows = self.run_finding(incidents, engagements)
+
+        for incident_id in ("I1", "I2"):
+            selected = [row for row in rows if row["incident_id"] == incident_id]
+            self.assertEqual([row["ENGAGEMENT_ID"] for row in selected], exact_ids[:140])
+            self.assertTrue(all(row["match_type"] == "EXACT" for row in selected))
+
+    def test_remaining_places_go_to_the_highest_scoring_unique_engagements(self):
+        engagements = [
+            ("F1", "Syscom", "", ""), ("F2", "mitco", "", ""),
+            ("F3", "mitco", "", ""), ("F1", "misco", "", "higher score"),
+        ]
+        engagements.extend((f"S{number}", "Cisco UK", "", "") for number in range(137))
+        engagements.append(("E", "Cisco", "", "late exact"))
+        rows = self.run_finding([("I1", "SUPPLIER", "Cisco")], engagements)
+
+        expected_ids = ["E"] + [f"S{number}" for number in range(137)] + ["F1", "F2"]
+        self.assertEqual([row["ENGAGEMENT_ID"] for row in rows], expected_ids)
+        self.assertEqual(rows[-2][self.extra_field], "higher score")
+        self.assertEqual([float(row["fuzzy_similarity_pct"]) for row in rows[-2:]], [80, 60])
 
     def test_short_substring_requires_a_whole_word_in_the_matching_field(self):
         incidents = [("I1", "SUPPLIER", "ICE"), ("I2", "SUPPLIER", "INE")]
@@ -131,12 +157,12 @@ class FindingTests(TestCase):
         rows = self.run_finding([("I1", "SUPPLIER", "NorthPoint")], [
             ("01", "SouthPrint NorthPoinx", "NorthPoinx", "first"),
             ("01", "NorthPoinx", "", "later"),
-            ("02", "NorthPoinx", "", "other engagement"),
+            ("02", "SouthPrint NorthPoinx", "", "other engagement"),
         ])
         self.assertEqual([(row["found_name_in_source"], row["matched_supplier_column"],
                            float(row["fuzzy_similarity_pct"])) for row in rows], [
+            ("NorthPoinx", self.search_fields[1], 90),
             ("SouthPrint NorthPoinx", self.search_fields[0], 70),
-            ("NorthPoinx", self.search_fields[0], 90),
         ])
 
     def test_shared_cleaning_and_incident_only_alias(self):

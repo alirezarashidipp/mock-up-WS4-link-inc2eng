@@ -10,7 +10,8 @@ OUTPUT_COLUMNS = (
     "engagement_evidence_citation_strength",
     "link_rationale",
     "link_decision",
-    "link_decision_confidence_reason",
+    "link_rank",
+    "link_rank_reason",
     "link_decision_confidence",
 )
 

@@ -14,10 +14,10 @@ from urllib.request import urlopen
 # Read the project modules without creating bytecode files in the repository.
 sys.dont_write_bytecode = True
 EVAL_DIR = Path(__file__).resolve().parent
-sys.path.insert(0, str(EVAL_DIR.parent))
+sys.path.insert(0, str(EVAL_DIR.parents[2]))
 
 import finding
-from eval_finding.search import search_supplier
+from app.finding.eval_finding.search import search_supplier
 
 APP_ID = "ws4-finding-evaluator"
 

@@ -66,7 +66,7 @@
 
   function drawLinks() {
     element('linking-prompt').textContent = revealed
-      ? 'Each engagement is assessed independently.'
+      ? 'E01 receives Rank 1. Its contract covers WAN router support at the affected Leeds branch. The other three engagements have no confirmed link.'
       : 'Mark any leads before revealing the evidence.';
     element('linking-rows').innerHTML = candidates.map((row, index) => {
       const selected = guesses.has(row.id) ? 'checked' : '';
