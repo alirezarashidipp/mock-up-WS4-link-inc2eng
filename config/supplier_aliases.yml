@@ -2,6 +2,7 @@
 gcp: google
 bt: british telecom
 aws: amazon
+jll: jones lang lasalle
 
 # Service names and source spelling variants
 amazon web services: amazon
