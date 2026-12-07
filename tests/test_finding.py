@@ -48,6 +48,20 @@ class FindingTests(TestCase):
             with self.subTest(source=source):
                 self.assertEqual(clean_name(source), expected)
 
+    def test_marketing_cloud_is_removed_only_as_a_pair(self):
+        self.assertEqual(clean_name("Salesforce Marketing Cloud"), "salesforce")
+        self.assertEqual(clean_name("MARKETING-CLOUD Salesforce"), "salesforce")
+        self.assertEqual(clean_name("Marketing Cloud"), "")
+        self.assertEqual(clean_name("Marketing Analytics Cloud"), "marketing analytics cloud")
+        self.assertEqual(clean_name("MarketingCloud"), "marketingcloud")
+
+    def test_success_factors_is_removed_only_as_a_pair(self):
+        self.assertEqual(clean_name("SAP Success   Factors Ltd"), "sap")
+        self.assertEqual(clean_name("Success-Factors SAP"), "sap")
+        self.assertEqual(clean_name("Success Factors"), "")
+        self.assertEqual(clean_name("Success Capital Factors"), "success capital factors")
+        self.assertEqual(clean_name("SuccessFactors"), "successfactors")
+
     def test_service_and_services_are_removed_as_whole_words_on_both_sources(self):
         rows = self.run_finding([("I1", "SUPPLIER", "ServiceNow Service")],
                                 [("E1", "SERVICES ServiceNow", "", "")])

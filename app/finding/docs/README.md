@@ -69,12 +69,13 @@ The incident name and each configured engagement search field use the following 
 
 1. Convert the supplier name to lowercase.
 2. Delete periods, treat `&` as the word `and`, and replace each configured separator with a space.
-3. Split on whitespace. Remove a listed legal ending only at the end of the name and only if the remaining words retain a letter or digit after ordinary word removal. Check two-word endings before individual words.
+3. Split on whitespace and remove adjacent word pairs listed in `WORDS_TO_REMOVE`. Remove a listed legal ending only at the end of the name and only if the remaining words retain a letter or digit after ordinary word removal. Check two-word endings before individual words.
 4. Drop whole words in `WORDS_TO_REMOVE` and join the rest with single spaces.
 
 | Set | Current contents |
 | --- | --- |
-| `WORDS_TO_REMOVE` (common words) | `a`, `an`, `and`, `of`, `on`, `the`, `holding`, `holdings`, `llm`, `partners`, `solution`, `solutions`, `vendor`, `global`, `bureau`, `group`, `service`, `services` |
+| `WORDS_TO_REMOVE` (two-word phrases) | `success factors`, `marketing cloud` |
+| `WORDS_TO_REMOVE` (common words) | `a`, `an`, `and`, `of`, `on`, `the`, `holding`, `holdings`, `llm`, `partners`, `solution`, `solutions`, `vendor`, `global`, `bureau`, `group`, `service`, `services`, `insurance` |
 | `WORDS_TO_REMOVE` (legal terms and company suffixes) | `company`, `corp`, `corporation`, `inc`, `incorporated`, `limited`, `llc`, `llp`, `ltd`, `plc` |
 | `LEGAL_NAME_ENDINGS` (terminal only) | `gmbh`, `sarl`, `ltda`, `pte ltd`, `pty ltd`, `pvt ltd`, `sdn bhd`, `sendirian berhad`. The five two-word endings also match their joined spellings as whole words. |
 | `SPECIAL_CHARACTERS` | Semicolons, commas, colon, Arabic semicolon and comma, round/square/curly brackets, hyphen/en dash/em dash, underscore, slash, backslash, vertical bar, and straight/curly double quotation marks |

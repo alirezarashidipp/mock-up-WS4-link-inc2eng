@@ -2,7 +2,8 @@ WORDS_TO_REMOVE = {
     # Common words in supplier names
     "a", "an", "and", "of", "on", "the",
     "holding", "holdings", "llm", "partners", "solution", "solutions",
-    "vendor", "global", "bureau", "group", "service", "services",
+    "vendor", "global", "bureau", "group", "service", "services", "insurance",
+    "success factors", "marketing cloud",
 
     # Legal terms and company suffixes
     "company", "corp", "corporation", "inc", "incorporated",
@@ -32,7 +33,16 @@ def remove_symbols(name):
 
 
 def remove_words(name):
-    words = name.split()
+    tokens = name.split()
+    words = []
+    index = 0
+    while index < len(tokens):
+        if index + 1 < len(tokens) and f"{tokens[index]} {tokens[index + 1]}" in WORDS_TO_REMOVE:
+            index += 2
+            continue
+        words.append(tokens[index])
+        index += 1
+
     if len(words) >= 2:
         if " ".join(words[-2:]) in LEGAL_NAME_ENDINGS:
             base = words[:-2]
