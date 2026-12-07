@@ -1,12 +1,18 @@
-STOP_WORDS = {
+WORDS_TO_REMOVE = {
+    # Common words in supplier names
     "a", "an", "and", "of", "on", "the",
     "holding", "holdings", "llm", "partners", "solution", "solutions",
-    "vendor", "global", "bureau",
-}
+    "vendor", "global", "bureau", "group",
 
-LEGAL_SUFFIXES = {
+    # Legal terms and company suffixes
     "company", "corp", "corporation", "inc", "incorporated",
     "limited", "llc", "llp", "ltd", "plc",
+}
+
+LEGAL_NAME_ENDINGS = {
+    "gmbh", "sarl", "ltda",
+    "pte ltd", "pty ltd", "pvt ltd", "sdn bhd", "sendirian berhad",
+    "pteltd", "ptyltd", "pvtltd", "sdnbhd", "sendirianberhad",
 }
 
 SPECIAL_CHARACTERS = [
@@ -26,9 +32,20 @@ def remove_symbols(name):
 
 
 def remove_words(name):
+    words = name.split()
+    if len(words) >= 2:
+        if " ".join(words[-2:]) in LEGAL_NAME_ENDINGS:
+            base = words[:-2]
+        elif words[-1] in LEGAL_NAME_ENDINGS:
+            base = words[:-1]
+        else:
+            base = words
+        if base is not words and any(word not in WORDS_TO_REMOVE and any(c.isalnum() for c in word) for word in base):
+            words = base
+
     kept_words = []
-    for word in name.split():
-        if word in STOP_WORDS or word in LEGAL_SUFFIXES:
+    for word in words:
+        if word in WORDS_TO_REMOVE:
             continue
         kept_words.append(word)
     return " ".join(kept_words)

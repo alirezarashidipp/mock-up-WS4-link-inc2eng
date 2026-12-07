@@ -5,8 +5,6 @@ def validate_assessment(candidate, incident_strength, reported_incident_strength
     if candidate.link_decision != "LINKED":
         return
 
-    if not any(excerpt.strip() for excerpt in candidate.incident_evidence_citation):
-        raise ValueError(f"LINKED candidate {number} needs an incident citation.")
     if "UNSUPPORTED" in (incident_strength, reported_incident_strength, candidate.engagement_evidence_citation_strength):
         raise ValueError(f"LINKED candidate {number} has an unsupported evidence source.")
 

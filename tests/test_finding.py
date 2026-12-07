@@ -5,6 +5,7 @@ from unittest import TestCase
 
 import yaml
 
+from app.finding.clean_names import clean_name
 from app.finding.clean_suppliers import clean_suppliers
 from app.finding.match_rows import find_matches
 from finding import COLUMNS, main, read_columns
@@ -33,6 +34,26 @@ class FindingTests(TestCase):
         columns["engagement"]["search_columns_eng"] = ["name A", "name B"]
         self.use_columns(columns)
         self.output = self.folder / "output" / "engagement_candidates.csv"
+
+    def test_legal_endings_require_a_base_name_and_the_end_of_the_field(self):
+        for ending in ("GmbH", "S.A.R.L.", "Ltda.", "Pte Ltd", "Pty Ltd", "Pvt Ltd",
+                       "Sdn. Bhd.", "Sendirian Berhad", "Pte.Ltd.", "PtyLtd", "PvtLtd", "SdnBhd", "SendirianBerhad"):
+            with self.subTest(ending=ending):
+                self.assertEqual(clean_name(f"Orion {ending}"), "orion")
+        for source, expected in [
+            ("Co-op", "co op"), ("SCA", "sca"), ("OrionGmbH", "oriongmbh"),
+            ("GmbH Services", "gmbh services"), ("Pte Network", "pte network"),
+            ("GmbH", "gmbh"), ("The GmbH", "gmbh"), ("Pte Ltd", "pte"),
+        ]:
+            with self.subTest(source=source):
+                self.assertEqual(clean_name(source), expected)
+
+    def test_legal_endings_match_on_both_sources_and_preserve_source_values(self):
+        rows = self.run_finding([("I1", "SUPPLIER", "Orion Pte Ltd")], [("E1", "Orion GmbH", "", "")])
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["match_type"], "EXACT")
+        self.assertEqual(rows[0]["classified_supplier_name"], "Orion Pte Ltd")
+        self.assertEqual(rows[0]["found_name_in_source"], "Orion GmbH")
 
     def use_columns(self, columns):
         self.columns_file.write_text(yaml.safe_dump(columns), encoding="utf-8")
@@ -70,15 +91,41 @@ class FindingTests(TestCase):
         rows = self.run_finding(incidents, engagements)
         for incident_id in ("I1", "I2"):
             actual = [(row[self.engagement["identifier"]], row[self.candidate["method"]], row[self.candidate["source_value"]],
-                       row[self.candidate["source_field"]], row[self.extra_field])
+                       row[self.candidate["source_field"]], row[self.extra_field], row["fuzzy_similarity_pct"])
                       for row in rows if row[self.incident["identifier"]] == incident_id]
             self.assertEqual(actual, [
-                ("01", "EXACT", "Microsoft Ltd.", self.search_fields[1], "first exact"),
-                ("02", "SUBSTRING", "Microsoft UK", self.search_fields[1], "substring"),
-                ("03", "FUZZY", "Microsfot", self.search_fields[0], "fuzzy"),
-                ("04", "EXACT", "Microsoft", self.search_fields[0], "exact tie across fields"),
-                ("05", "SUBSTRING", "Microsoft UK", self.search_fields[0], "substring tie across fields"),
+                ("01", "EXACT", "Microsoft Ltd.", self.search_fields[1], "first exact", ""),
+                ("04", "EXACT", "Microsoft", self.search_fields[0], "exact tie across fields", ""),
+                ("02", "SUBSTRING", "Microsoft UK", self.search_fields[1], "substring", ""),
+                ("05", "SUBSTRING", "Microsoft UK", self.search_fields[0], "substring tie across fields", ""),
+                ("03", "FUZZY", "Microsfot", self.search_fields[0], "fuzzy", "77.78"),
             ])
+
+    def test_exact_matches_fill_the_limit_independently_for_each_incident(self):
+        incidents = [("I1", "SUPPLIER", "Cisco"), ("I2", "SUPPLIER", "Cisco")]
+        engagements = [("F", "Syscom", "", ""), ("S", "Cisco UK", "", "")]
+        exact_ids = [f"E{number}" for number in range(141)]
+        engagements.extend((key, "Cisco", "", "") for key in exact_ids)
+        rows = self.run_finding(incidents, engagements)
+
+        for incident_id in ("I1", "I2"):
+            selected = [row for row in rows if row["incident_id"] == incident_id]
+            self.assertEqual([row["ENGAGEMENT_ID"] for row in selected], exact_ids[:140])
+            self.assertTrue(all(row["match_type"] == "EXACT" for row in selected))
+
+    def test_remaining_places_go_to_the_highest_scoring_unique_engagements(self):
+        engagements = [
+            ("F1", "Syscom", "", ""), ("F2", "mitco", "", ""),
+            ("F3", "mitco", "", ""), ("F1", "misco", "", "higher score"),
+        ]
+        engagements.extend((f"S{number}", "Cisco UK", "", "") for number in range(137))
+        engagements.append(("E", "Cisco", "", "late exact"))
+        rows = self.run_finding([("I1", "SUPPLIER", "Cisco")], engagements)
+
+        expected_ids = ["E"] + [f"S{number}" for number in range(137)] + ["F1", "F2"]
+        self.assertEqual([row["ENGAGEMENT_ID"] for row in rows], expected_ids)
+        self.assertEqual(rows[-2][self.extra_field], "higher score")
+        self.assertEqual([float(row["fuzzy_similarity_pct"]) for row in rows[-2:]], [80, 60])
 
     def test_short_substring_requires_a_whole_word_in_the_matching_field(self):
         incidents = [("I1", "SUPPLIER", "ICE"), ("I2", "SUPPLIER", "INE")]
@@ -122,8 +169,21 @@ class FindingTests(TestCase):
             ("02", "Syscom", "", ""),  # 50%
             ("03", "Ricoh", "", ""),   # 40%
         ])
-        self.assertEqual([(row["found_name_in_source"], row["match_type"]) for row in rows], [
-            ("mitco", "FUZZY"), ("Syscom", "FUZZY"),
+        self.assertEqual([(row["found_name_in_source"], row["match_type"], float(row["fuzzy_similarity_pct"]))
+                          for row in rows], [
+            ("mitco", "FUZZY", 60), ("Syscom", "FUZZY", 50),
+        ])
+
+    def test_fuzzy_score_comes_from_the_first_passing_span_of_the_retained_field(self):
+        rows = self.run_finding([("I1", "SUPPLIER", "NorthPoint")], [
+            ("01", "SouthPrint NorthPoinx", "NorthPoinx", "first"),
+            ("01", "NorthPoinx", "", "later"),
+            ("02", "SouthPrint NorthPoinx", "", "other engagement"),
+        ])
+        self.assertEqual([(row["found_name_in_source"], row["matched_supplier_column"],
+                           float(row["fuzzy_similarity_pct"])) for row in rows], [
+            ("NorthPoinx", self.search_fields[1], 90),
+            ("SouthPrint NorthPoinx", self.search_fields[0], 70),
         ])
 
     def test_shared_cleaning_and_incident_only_alias(self):
@@ -148,7 +208,9 @@ class FindingTests(TestCase):
         cases = [
             ("Vendor G.C.P.", "Google Global LLC", "google", "EXACT"),
             ("SuccessFactors", "SAP (UK) LIMITED", "sap", "SUBSTRING"),
-            ("Amazon Web Services", "AWS", "aws", "EXACT"),
+            ("Amazon Web Services", "Amazon LLC", "amazon", "EXACT"),
+            ("AWS", "Amazon Web Services UK Ltd.", "amazon", "SUBSTRING"),
+            ("Google Clould Platfrom", "Google LLC", "google", "EXACT"),
             ("Equifax bureau", "Equifax Workforce Solutions LLC", "equifax", "SUBSTRING"),
             ("Vendoria GlobalNet Bureaucracy", "Vendoria GlobalNet Bureaucracy Ltd",
              "vendoria globalnet bureaucracy", "EXACT"),
@@ -180,7 +242,7 @@ class FindingTests(TestCase):
         self.assertEqual(rows[3]["standardised_supplier_name"], "")
         for row in (rows[0], rows[3]):
             for column in [*self.search_fields, self.extra_field, "matched_supplier_column",
-                           "match_type", "found_name_in_source"]:
+                           "match_type", "found_name_in_source", "fuzzy_similarity_pct"]:
                 self.assertEqual(row[column], "")
         rerun = self.run_finding([("001", "SUPPLIER", "Acme")], [])
         self.assertEqual([row[self.status] for row in rerun], ["NO_MATCH"])
@@ -231,6 +293,7 @@ class FindingTests(TestCase):
         self.assertEqual(rows[0][self.candidate["search_name"]], "british telecom")
         self.assertEqual(rows[0][self.candidate["source_field"]], self.search_fields[1])
         self.assertEqual(rows[0][self.candidate["source_value"]], "British Telecom")
+        self.assertEqual(rows[0][self.candidate["fuzzy_similarity_pct"]], "")
         self.assertEqual(rows[0][self.status], "MATCHED")
         self.assertEqual(rows[1][self.incident["identifier"]], "02")
         self.assertEqual(rows[1][self.status], "INVALID_NAME")
@@ -290,10 +353,12 @@ class FindingTests(TestCase):
     def test_legacy_status_mapping_is_used_in_the_single_csv(self):
         columns = read_columns(self.columns_file)
         del columns["candidate"]["status"]
+        del columns["candidate"]["fuzzy_similarity_pct"]
         columns["invalid_name_report"] = {"status": "retrieval outcome"}
         self.columns_file.write_text(yaml.safe_dump(columns), encoding="utf-8")
         rows = self.run_finding([("01", "SUPPLIER", "Acme")], [])
         self.assertEqual(rows[0]["retrieval outcome"], "NO_MATCH")
+        self.assertEqual(rows[0]["fuzzy_similarity_pct"], "")
         self.assertEqual(list(self.output.parent.iterdir()), [self.output])
 
     def test_invalid_search_field_lists(self):

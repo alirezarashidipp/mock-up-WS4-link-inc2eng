@@ -1,20 +1,11 @@
 (() => {
-  // Synthetic engagements in the order of the whiteboard's assessment column.
+  // Synthetic engagements in Finding output order.
   const engagements = [
-    {
-      id: 'ENG40', name: 'Cisco Systems', method: 'SUBSTRING', decision: 'LINKED',
-      scope: 'Firmware maintenance for Cisco routers at the Leeds branch.',
-      reason: 'The supplier, router firmware and branch all match the incident.',
-    },
     {
       id: 'ENG20', name: 'Cisco', method: 'EXACT', decision: 'LINKED',
       scope: 'Restore Cisco WAN router service after outages at the Leeds branch.',
       reason: 'The Leeds router outage falls within the contracted recovery service.',
-    },
-    {
-      id: 'ENG31', name: 'Estrada Soto Francisco', method: 'SUBSTRING', decision: 'POSSIBLY_LINKED',
-      scope: 'Cisco provides WAN router support as a subcontractor. Covered sites are unspecified.',
-      reason: 'The service fits the failure. Leeds coverage still needs confirmation.',
+      rank: 'Rank 2', rankReason: 'The agreement covers recovery at Leeds. ENG40 identifies the firmware activity more precisely.',
     },
     {
       id: 'ENG41', name: 'Cisco', method: 'EXACT', decision: 'NOT_LINKED',
@@ -22,7 +13,18 @@
       reason: 'The licence agreement explicitly excludes the failed router.',
     },
     {
-      id: 'ENG60', name: 'misco', method: 'FUZZY', decision: 'NOT_LINKED',
+      id: 'ENG31', name: 'Estrada Soto Francisco', method: 'SUBSTRING', decision: 'POSSIBLY_LINKED',
+      scope: 'Cisco provides WAN router support as a subcontractor. Covered sites are unspecified.',
+      reason: 'The service fits the failure. Leeds coverage still needs confirmation.',
+    },
+    {
+      id: 'ENG40', name: 'Cisco Systems', method: 'SUBSTRING', decision: 'LINKED',
+      scope: 'Firmware maintenance for Cisco routers at the Leeds branch.',
+      reason: 'The supplier, router firmware and branch all match the incident.',
+      rank: 'Rank 1', rankReason: 'The contract names both the firmware maintenance activity and the affected branch.',
+    },
+    {
+      id: 'ENG60', name: 'misco', method: 'FUZZY', fuzzySimilarityPct: 80, decision: 'NOT_LINKED',
       scope: 'Supply of desktop monitors only for the Leeds branch.',
       reason: 'The failed router falls outside the monitor contract.',
     },
@@ -78,7 +80,7 @@
   function setVerdict(label, record) {
     label.className = 'map-tone';
     label.dataset.tone = tone(record.decision);
-    label.textContent = record.decision;
+    label.textContent = record.rank ? record.decision + ' · ' + record.rank : record.decision;
   }
 
   function buildMap() {
@@ -92,12 +94,12 @@
       nodes.set(record.id, { result });
     }
 
-    const findingOrder = [...engagements].sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true }));
-    for (const record of findingOrder) {
+    for (const record of engagements) {
       const candidate = makeNode(record, 'candidate');
       const method = document.createElement('span');
       method.className = 'map-method';
       method.textContent = record.method;
+      if (record.fuzzySimilarityPct !== undefined) method.append(' · ' + record.fuzzySimilarityPct + '%');
       candidate.append(supplierLabel(record), method);
       candidates.append(candidate);
       const pin = document.createElement('i');
@@ -177,6 +179,9 @@
     get('map-evidence-supplier').textContent = record.name;
     get('map-scope').textContent = record.scope;
     get('map-reason').textContent = record.reason;
+    const rankReason = get('map-rank-reason');
+    rankReason.hidden = !record.rank;
+    rankReason.textContent = record.rankReason || '';
     setVerdict(get('map-verdict'), record);
     scheduleWires();
     if (!activated) return;

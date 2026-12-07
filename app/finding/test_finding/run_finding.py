@@ -2,6 +2,7 @@
 
 import argparse
 import csv
+import errno
 import io
 import json
 import sys
@@ -9,15 +10,14 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote
-from urllib.request import urlopen
 
 # Read the project modules without creating bytecode files in the repository.
 sys.dont_write_bytecode = True
 EVAL_DIR = Path(__file__).resolve().parent
-sys.path.insert(0, str(EVAL_DIR.parent))
+sys.path.insert(0, str(EVAL_DIR.parents[2]))
 
 import finding
-from eval_finding.search import search_supplier
+from app.finding.test_finding.search import search_supplier
 
 APP_ID = "ws4-finding-evaluator"
 
@@ -121,36 +121,40 @@ class EvaluatorHandler(BaseHTTPRequestHandler):
         self.reply(200, result)
 
 
-def evaluator_is_running(address):
+class FindingServer(ThreadingHTTPServer):
+    # Windows allows two listeners on one port when SO_REUSEADDR is enabled.
+    allow_reuse_address = sys.platform != "win32"
+    allow_reuse_port = False
+
+
+def open_server(port):
+    address = "127.0.0.1"
     try:
-        with urlopen(address + "api/reference", timeout=2) as response:
-            info = json.load(response)
-        return isinstance(info, dict) and info.get("app") == APP_ID
-    except (OSError, ValueError):
-        return False
+        return FindingServer((address, 8765 if port is None else port), EvaluatorHandler)
+    except OSError as error:
+        if error.errno != errno.EADDRINUSE or port is not None:
+            raise
+        print("Port 8765 is in use. Starting Finding on another local port.", flush=True)
+        return FindingServer((address, 0), EvaluatorHandler)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--eng-all", type=Path, help="Default engagement CSV path.")
-    parser.add_argument("--port", type=int, default=8765, help="Local HTTP port (default: 8765).")
+    parser.add_argument("--port", type=int, help="Local HTTP port (default: 8765).")
     parser.add_argument("--no-browser", action="store_true", help="Print the address without opening a tab.")
     args = parser.parse_args()
-    address = f"http://127.0.0.1:{args.port}/"
-    if args.port and not args.eng_all and not args.no_browser and evaluator_is_running(address):
-        webbrowser.open(address)
-        return
-    with ThreadingHTTPServer(("127.0.0.1", args.port), EvaluatorHandler) as server:
+    with open_server(args.port) as server:
         server.reference_path = args.eng_all.resolve() if args.eng_all else None
         address = f"http://127.0.0.1:{server.server_port}/"
-        if sys.stdout is not None:
-            print(f"Finding evaluator: {address}", flush=True)
+        print(f"Finding evaluator: {address}", flush=True)
+        print("Press Ctrl+C in this terminal to stop Finding.", flush=True)
         if not args.no_browser:
             webbrowser.open(address)
         try:
             server.serve_forever()
         except KeyboardInterrupt:
-            pass
+            print("\nFinding stopped.")
 
 
 if __name__ == "__main__":

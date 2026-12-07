@@ -4,6 +4,7 @@ from filelock import FileLock
 
 from app.linking.decision import request_decision
 from app.linking.llm_connection import llm_connection
+from app.linking.rank_candidates import rank_linked_candidates
 from app.linking.read_cases import read_candidates, read_cases
 from app.linking.read_instructions import read_definitions, read_prompt
 from app.linking.read_progress import pending_incidents, read_progress
@@ -22,6 +23,7 @@ def link_incidents(cases, rows, headers, output_file):
 
     definitions = read_definitions()
     prompt = read_prompt(PROMPT_FILE)
+    rank_prompt = read_prompt(PROMPT_FILE, "ranking_prompt")
     source_width = len(headers)
     output_headers = [*headers, *OUTPUT_COLUMNS]
     with llm_connection() as (llm_client, model, temperature):
@@ -30,6 +32,9 @@ def link_incidents(cases, rows, headers, output_file):
             engagements = [engagement for engagement, _ in candidate_records]
             assessments = request_decision(
                 llm_client, model, incident, engagements, definitions, prompt, temperature
+            )
+            rank_linked_candidates(
+                llm_client, model, incident, engagements, assessments, definitions, rank_prompt, temperature
             )
             apply_assessments(rows, candidate_records, assessments, source_width)
             save_progress(output_file, output_headers, rows)

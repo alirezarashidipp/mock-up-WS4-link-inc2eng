@@ -101,7 +101,7 @@
             <td>microsfot</td>
             <td>Microsoft Ltd</td>
             <td>microsoft</td>
-            <td><code>FUZZY</code> on Name. The score against <code>microsoft</code> is 0.78.</td>
+            <td><code>FUZZY</code> on Name. The candidate row records <code>77.78</code> in <code>fuzzy_similarity_pct</code>.</td>
           </tr>
           <tr>
             <th scope="row">9. Short name with an alias</th>
@@ -138,6 +138,9 @@
         </tbody>
       </table>
     </div>
+    <h2>Which engagements reach the candidate CSV?</h2>
+    <p>Finding keeps one match per engagement ID within each incident. If two fields on the same engagement match <code>Cisco</code> with <code>FUZZY</code>, a field containing <code>misco</code> (80%) wins over one containing <code>Syscom</code> (50%).</p>
+    <p>Finding ranks the unique IDs and retains up to 140. With 139 exact matches, one substring match and an 80% fuzzy match, the substring takes the last place. With 139 exact matches and only fuzzy matches remaining, the highest recorded fuzzy score takes that place. Equally ranked IDs keep their first-match order.</p>
   </main>
 </body>
 </html>

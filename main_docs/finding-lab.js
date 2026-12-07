@@ -7,22 +7,35 @@
     'vendor', 'global', 'bureau',
     'company', 'corp', 'corporation', 'inc', 'incorporated', 'limited', 'llc', 'llp', 'ltd', 'plc',
   ]);
+  const legalNameEndings = new Set([
+    'gmbh', 'sarl', 'ltda',
+    'pte ltd', 'pty ltd', 'pvt ltd', 'sdn bhd', 'sendirian berhad',
+    'pteltd', 'ptyltd', 'pvtltd', 'sdnbhd', 'sendirianberhad',
+  ]);
   // Cleaned whole-name replacements from config/supplier_aliases.yml, applied once to incidents.
   const aliases = Object.freeze({
     gcp: 'google',
     azure: 'microsoft',
     bt: 'british telecom',
     successfactors: 'sap',
-    'amazon web services': 'aws',
+    'amazon web services': 'amazon',
+    aws: 'amazon',
+    'google clould platfrom': 'google',
   });
   const separators = /[;,:؛،()[\]{}\-–—_/\\|"“”]/gu;
   const whitespace = /[\p{White_Space}\u001c-\u001f]+/u;
   const fuzzyThreshold = 0.50;
 
   function cleanName(value) {
-    const words = String(value ?? '').toLowerCase().replaceAll('.', '')
-      .replaceAll('&', ' and ').replace(separators, ' ').split(whitespace);
-    return words.filter(word => word && !removedWords.has(word)).join(' ');
+    let words = String(value ?? '').toLowerCase().replaceAll('.', '')
+      .replaceAll('&', ' and ').replace(separators, ' ').split(whitespace).filter(Boolean);
+    if (words.length >= 2) {
+      let base = words;
+      if (legalNameEndings.has(words.slice(-2).join(' '))) base = words.slice(0, -2);
+      else if (legalNameEndings.has(words.at(-1))) base = words.slice(0, -1);
+      if (base !== words && base.some(word => !removedWords.has(word) && /[\p{L}\p{N}]/u.test(word))) words = base;
+    }
+    return words.filter(word => !removedWords.has(word)).join(' ');
   }
 
   function replaceAlias(cleanedName) {

@@ -4,13 +4,13 @@ Linking reads `data/output/engagement_candidates.csv`. The entry point calls `re
 
 ## From candidate file rows to a model request
 
-The request JSON contains these three properties in the order shown.
+Assessment and ranking requests use the same three JSON properties. An assessment request contains up to 20 distinct candidates from the incident. A ranking request contains only confirmed candidates from that incident and assigns fresh local candidate numbers for that comparison.
 
 | Property | Content |
 | --- | --- |
 | `incident` | A list of the 76 selected incident fields. Each entry contains its source `column_name`, English `definition` and source `value`. |
-| `field_definitions` | Its `engagement` object contains the English definitions for the 27 selected engagement columns. |
-| `engagements` | A table with one shared `columns` list and one array in `rows` per distinct candidate in this batch, up to 5. |
+| `field_definitions` | Its `engagement` object contains the English definitions for the 38 selected engagement columns. |
+| `engagements` | A table with one shared `columns` list and one array in `rows` per distinct candidate in this batch, up to 20. |
 
 The field lists in `INCIDENT_FIELDS` and `ENGAGEMENT_FIELDS` determine selection and order. The two YAML files supply the definitions for those fields. An incident field with a missing value still carries its name and definition, with `value` set to `null`. Every engagement row follows the order in `engagements.columns`, including `null` cells. [Selected fields](../fields.py) · [Request builder](../decision.py)
 
@@ -38,7 +38,7 @@ This example shows the first three columns of the `engagements` table for one in
 | `ENGAGEMENT_ID` or `ENG.ENGAGEMENT_ID` header | Required. A matched row must have a nonblank engagement ID. An incident-only row must have an empty engagement ID. |
 | `finding_status` | `MATCHED` rows are candidates. `NO_MATCH` and `INVALID_NAME` rows keep their original positions and receive no assessment. A missing status column supports older candidate-only files. |
 | Additional selected fields | A missing column contributes `null` to the request for that field. |
-| Linking output columns in the input | `read_cases()` reserves the eight assessment column names for the output. |
+| Linking output columns in the input | `read_cases()` reserves the nine assessment column names for the output. |
 | Row width | Every row with cells must have exactly as many cells as the header, even if they are all empty. A shorter or longer row raises an error. |
 | Empty rows | A physical blank line or a full-width row of empty cells keeps its position in the output and receives no assessment. |
 | Header-only candidate file | Produces a header-only CSV and makes zero model requests when the required headers are present. |
@@ -51,17 +51,17 @@ When a supplier header collides with an incident header or a Finding detail colu
 
 Candidate rows are grouped by the recorded `incident_id`, following the order in which matched incidents first appear. All 76 selected incident values must agree across that incident's candidate rows. A difference raises an error before model processing. This comparison occurs before whitespace-only values are converted to `null`, so an empty cell and a whitespace string in otherwise repeated incident data can trigger a mismatch.
 
-Within an incident, an engagement is identified by the complete tuple of its 27 selected values. Identical tuples share one candidate and one model assessment. Their original row positions are retained, and the assessment is written to every matching position. Records with the same `ENGAGEMENT_ID` but different selected values are separate candidates.
+Within an incident, an engagement is identified by the complete tuple of its 38 selected values. Identical tuples share one candidate and one model assessment. Their original row positions are retained, and the assessment is written to every matching position. Records with the same `ENGAGEMENT_ID` but different selected values are separate candidates.
 
-Distinct engagements keep their order of first appearance. Linking sends them in batches of up to 5, repeating the same incident data in every request. Candidate numbers start at 1 in each batch. The application maps each returned `candidate_number` to a candidate within that batch and then to its original CSV rows, regardless of response order. [Grouping and duplicate handling](../read_cases.py) · [Response mapping](../validate_response.py)
+Distinct engagements keep their order of first appearance. Linking sends them in batches of up to 20, repeating the same incident data in every request. Candidate numbers start at 1 in each batch. The application maps each returned `candidate_number` to a candidate within that batch and then to its original CSV rows, regardless of response order. [Grouping and duplicate handling](../read_cases.py) · [Response mapping](../validate_response.py)
 
-For example, suppose rows 2 and 5 contain the same incident and identical engagement values, row 3 contains a different engagement for that incident, and row 4 belongs to another incident. The first incident is sent once with two candidates. Rows 2 and 5 receive the same assessment, row 3 receives the second assessment, and row 4 keeps its original position in the final CSV.
+For example, suppose rows 2 and 5 contain the same incident and identical engagement values, row 3 contains a different engagement for that incident, and row 4 belongs to another incident. The first assessment request contains the two distinct candidates. Only confirmed candidates proceed to ranking. Rows 2 and 5 receive the same assessment, row 3 receives the second assessment, and row 4 keeps its original position in the final CSV.
 
 ## Values sent to the model
 
 An empty cell, a whitespace-only value or an absent optional column becomes JSON `null`. Nonblank source strings keep their original content. CSV fields, including identifiers with leading zeros, are read as text.
 
-The request includes `classified_supplier_name` and Finding's `standardised_supplier_name` as supplier selection context. The CSV also retains `class`, `matched_supplier_column`, `match_type` and `found_name_in_source` from the candidate file.
+The request includes `classified_supplier_name` and Finding's `standardised_supplier_name` as supplier selection context. The CSV also retains `class`, `matched_supplier_column`, `match_type`, `found_name_in_source` and `fuzzy_similarity_pct` from the candidate file. These five fields stay outside the model request.
 
 The request includes the raw source fields `supplier_name` and `unlisted_supplier_name`. It omits upstream classification outputs such as `recorded_cause`, `supplier_product_or_service` and `supplier_name_confidence` because they are outside `INCIDENT_FIELDS`. The CSV retains all original candidate file columns, including any extra fields. [Request field selection](../decision.py) · [CSV preservation](../../../linking.py)
 
@@ -150,34 +150,45 @@ These 76 definitions reproduce the selected entries in the incident YAML. The wo
 
 ## Engagement fields
 
-Each candidate row starts with its local `candidate_number`, followed by the values of these 27 source fields in the order shown. Definitions reproduce the selected entries in the engagement YAML. [Engagement definitions](../../../config/engagement_columns.yml)
+Each candidate row starts with its local `candidate_number`, followed by the values of these 38 source fields in the order shown. Definitions reproduce the selected entries in the engagement YAML. [Engagement definitions](../../../config/engagement_columns.yml)
 
 | Field | Definition |
 | --- | --- |
 | `ENGAGEMENT_ID` | Unique identifier for the third-party engagement record. |
 | `ENGAGEMENT_NAME` | Name of the engagement, service, system or supplier arrangement. |
 | `ENGAGEMENT_DESCRIPTION_TEXT` | Free-text description of the service, system, product or business purpose. |
-| `ENGAGEMENT_STATUS_NAME` | Current lifecycle status of the engagement, such as Executed or Active. |
-| `ENGAGEMENT_EXECUTED_DATE` | Date on which the engagement was executed or became effective. |
-| `ENGAGEMENT_NEXT_REVIEW_DATE` | Date scheduled for the next engagement review. |
-| `THIRD_PARTY_ID` | Primary identifier for the external supplier or third party. |
-| `COUPA_THIRD_PARTY_ID` | Supplier identifier linked to the supplier record in Coupa. |
+| `ENGAGEMENT_STATUS_NAME` | Recorded lifecycle stage of the engagement, such as due diligence. |
+| `THIRD_PARTY_ID` | Identifier for the supplier in the engagement register. |
+| `COUPA_THIRD_PARTY_ID` | Identifier for the supplier in Coupa. |
 | `THIRD_PARTY_NAME` | Supplier name recorded in the source system. |
-| `THIRD_PARTY_NORMALISED_NAME` | Standardised supplier name used for consistent matching and reporting. |
-| `THIRD_PARTY_STATUS_NAME` | Current status of the supplier record, such as Active or Inactive. |
-| `THIRD_PARTY_TYPE_NAME` | Classification of the organisation, such as External Third-party. |
+| `THIRD_PARTY_NORMALISED_NAME` | Standardised version of the recorded supplier name. |
+| `THIRD_PARTY_TYPE_NAME` | Type of organisation providing the service, such as an external third party. |
+| `CONTRACT_REFERENCE_NUM_TEXT` | Reference number recorded for the associated contract. |
 | `CONTRACT_ID` | Unique identifier for the related contract. |
-| `CONTRACT_REFERENCE_NUM_TEXT` | Contract reference number or business-facing contract identifier. |
-| `SOURCE_SERVICE_CATEGORY_NAME` | Original or source classification of the service provided. |
+| `HUB_SITE_NAME` | Hub location recorded for the engagement. |
+| `SOURCE_SERVICE_CATEGORY_NAME` | Service category as recorded in the source system. |
 | `SERVICE_CATEGORY_L1_NAME` | Highest-level service category. |
-| `SERVICE_CATEGORY_L2_NAME` | More detailed service category beneath Level 1. |
-| `SERVICE_CATEGORY_L3_NAME` | Most detailed service category in the hierarchy. |
-| `ICT_IND` | Indicator showing whether the engagement relates to information and communications technology. |
-| `ICT_TYPE_CODE` | Code identifying the type of ICT service or technology involved. |
-| `ENGAGEMENT_SUPPORTS_TIER1_TIER0_APP_IND` | Indicator showing whether the engagement supports a Tier 1 or Tier 0 application. |
-| `IMPORTANT_THIRD_PARTY_SERVICE_IND` | Indicator showing whether the supplier service is classified as important. |
-| `KEY_THIRD_PARTY_IND` | Indicator showing whether the supplier is classified as a key third party. |
-| `MANAGING_BGI_NAME` | HSBC business or Group Infrastructure area responsible for managing the engagement. BGI refers to Businesses / Group Infrastructure. |
-| `CONSUMING_BGI_NAME_LIST` | List of HSBC business or Group Infrastructure areas that consume or use the service. |
-| `CONSUMING_LEGAL_ENTITY_NAME_LIST` | List of HSBC legal entities that use or receive the service. |
-| `CONSUMING_LEGAL_ENTITY_CODE_LIST` | Codes identifying the HSBC legal entities that use or receive the service. |
+| `SERVICE_CATEGORY_L2_NAME` | Service subcategory under the level 1 category. |
+| `SERVICE_CATEGORY_L3_NAME` | Service subcategory under the level 2 category. |
+| `ENGAGEMENT_CLASSIFICATION_LEVEL_NAME` | Classification level assigned to the engagement. |
+| `ENGAGEMENT_COVERAGE_TYPE_NAME` | Geographic scope recorded for the engagement, such as global coverage. |
+| `MANAGING_BGI_NAME` | HSBC business or Group Infrastructure unit responsible for managing the engagement. |
+| `MANAGING_BGI_L1_NAME` | Level 1 HSBC organisational unit in the engagement's management hierarchy. |
+| `MANAGING_BGI_L2_NAME` | Level 2 HSBC organisational unit in the engagement's management hierarchy. |
+| `MANAGING_BGI_L3_NAME` | Level 3 HSBC organisational unit in the engagement's management hierarchy. |
+| `MANAGING_BGI_L4_NAME` | Level 4 HSBC organisational unit in the engagement's management hierarchy. |
+| `MANAGING_BGI_L5_NAME` | Level 5 HSBC organisational unit in the engagement's management hierarchy. |
+| `CONSUMING_BGI_DISTINCT_L1_NAME_LIST_TEXT` | Distinct level 1 HSBC organisational units that use the service. |
+| `CONSUMING_BGI_DISTINCT_L2_NAME_LIST_TEXT` | Distinct level 2 HSBC organisational units that use the service. |
+| `CONSUMING_BGI_DISTINCT_L3_NAME_LIST_TEXT` | Distinct level 3 HSBC organisational units that use the service. |
+| `CONSUMING_BGI_DISTINCT_L4_NAME_LIST_TEXT` | Distinct level 4 HSBC organisational units that use the service. |
+| `CONSUMING_BGI_DISTINCT_L5_NAME_LIST_TEXT` | Distinct level 5 HSBC organisational units that use the service. |
+| `CONTRACTS_DETAIL_CONTRACT_NAME` | Title of the contract associated with the engagement. |
+| `CONTRACTS_DETAIL_CONTRACT_DESC` | Free-text description of the associated contract. |
+| `CONTRACTS_DETAIL_COMMODITY_CODE` | Code for the procurement commodity assigned to the contract. |
+| `CONTRACTS_DETAIL_COMMODITY_NAME` | Name of the procurement commodity assigned to the contract. |
+| `CONTRACTS_DETAIL_PROCUREMENT_CATEGORY_L0_TEXT` | Level 0 procurement category recorded for the contract. |
+| `CONTRACTS_DETAIL_PROCUREMENT_CATEGORY_L1_TEXT` | Level 1 procurement category recorded for the contract. |
+| `CONTRACTS_DETAIL_PROCUREMENT_CATEGORY_L2_TEXT` | Level 2 procurement category recorded for the contract. |
+| `CONTRACTS_DETAIL_PROCUREMENT_CATEGORY_L3_TEXT` | Level 3 procurement category recorded for the contract. |
+| `ENGAGEMENT_EXECUTED_DATE` | Date the engagement was executed. |

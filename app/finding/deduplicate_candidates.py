@@ -1,22 +1,37 @@
+from operator import itemgetter
+
+
+MAX_CANDIDATES_PER_INCIDENT = 140
 ROW_PRIORITY = {"EXACT": 0, "SUBSTRING": 1, "FUZZY": 2, "NO_MATCH": 3, "INVALID_NAME": 4}
 
 
+def match_rank(method, row):
+    """Lower ranks win. Full Finding rows end with the recorded score and status."""
+    if method == "FUZZY":
+        score = row[-2]
+        if isinstance(score, (int, float)):
+            return ROW_PRIORITY[method], -score
+    return ROW_PRIORITY[method], 0
+
+
 def deduplicate_candidates(matches):
-    """Keep the strongest row per pair and one status row for each incident with no candidate."""
-    best_matches = {}
-    matched_incidents = set()
-    for incident_key, engagement_key, result, row in matches:
-        if engagement_key is not None:
-            matched_incidents.add(incident_key)
-        pair = (incident_key, engagement_key)
-        priority = ROW_PRIORITY[result]
-        if pair in best_matches and best_matches[pair][0] <= priority:
+    """Select and rank up to 140 distinct engagements per incident."""
+    incidents = {}
+    for incident_key, engagement_key, method, row in matches:
+        candidates = incidents.setdefault(incident_key, {})
+        rank = match_rank(method, row)
+        if engagement_key in candidates and candidates[engagement_key][0] <= rank:
             continue
-        best_matches[pair] = (priority, row)
+        candidates[engagement_key] = (rank, row)
 
     rows = []
-    for (incident_key, engagement_key), (_, row) in best_matches.items():
-        if engagement_key is None and incident_key in matched_incidents:
+    for candidates in incidents.values():
+        status = candidates.pop(None, None)
+        if not candidates:
+            rows.append(status[1])
             continue
-        rows.append(row)
+
+        ranked = sorted(candidates.values(), key=itemgetter(0))
+        for _, row in ranked[:MAX_CANDIDATES_PER_INCIDENT]:
+            rows.append(row)
     return rows

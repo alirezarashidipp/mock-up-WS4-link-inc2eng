@@ -19,7 +19,7 @@
 <body>
   <main>
     <h1 id="title">Linking output columns</h1>
-    <p>Linking appends these eight columns to each assessed CSV row.</p>
+    <p>These nine columns follow the original candidate columns in CSV order. Selected incidents with no matching engagement have empty assessment cells.</p>
     <table aria-labelledby="title">
       <thead>
         <tr><th scope="col">Column</th><th scope="col">Meaning</th></tr>
@@ -27,11 +27,11 @@
       <tbody>
         <tr>
           <th scope="row"><code>incident_evidence_citation</code></th>
-          <td>Excerpts from the incident relevant to this candidate.</td>
+          <td>Incident column names cited by the model, one name per line. An assessment with no incident citations shows <code>[]</code>.</td>
         </tr>
         <tr>
           <th scope="row"><code>engagement_evidence_citation</code></th>
-          <td>Excerpts from this engagement that support or challenge the link.</td>
+          <td>Engagement column names cited by the model, one name per line. An assessment with no engagement citations shows <code>[]</code>.</td>
         </tr>
         <tr>
           <th scope="row"><code>incident_evidence_citation_strength</code></th>
@@ -50,8 +50,12 @@
           <td>Whether this engagement covers the service implicated in the incident.</td>
         </tr>
         <tr>
-          <th scope="row"><code>link_decision_confidence_reason</code></th>
-          <td>Why the model assigned this confidence level.</td>
+          <th scope="row"><code>link_rank</code></th>
+          <td>Rank 1, Rank 2 or Rank 3 for the strongest confirmed engagements in the incident. All other candidates have an empty cell.</td>
+        </tr>
+        <tr>
+          <th scope="row"><code>link_rank_reason</code></th>
+          <td>English explanation of the evidence that determines the placement. A sole confirmed engagement uses its assessment rationale. Empty when the rank is empty.</td>
         </tr>
         <tr>
           <th scope="row"><code>link_decision_confidence</code></th>

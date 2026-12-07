@@ -14,6 +14,8 @@
       summary: '1–4 characters require a whole word. From 5 characters, the query can appear inside or across words.' },
     { id: 'fuzzy', label: 'Match priority 3', title: 'How close is close enough?',
       summary: 'For queries of 5+ characters, compare consecutive reference words. The first score at or above ' + thresholdLabel + ' passes.' },
+    { id: 'ranking', label: 'Candidate selection', title: 'Which 140 engagements are kept?',
+      summary: 'Each ID keeps its strongest match. Rank EXACT first, then SUBSTRING, then FUZZY by highest recorded score.' },
   ];
   const examples = {
     prepare: [
@@ -148,7 +150,9 @@
 
   function reveal() {
     const result = lab.compare(incidentInput.value, referenceInput.value);
-    const percentage = result.score === null ? '' : (result.score * 100).toLocaleString('en-GB', { maximumFractionDigits: 2 }) + '%';
+    const percentage = result.score === null ? '' : (result.score * 100).toLocaleString('en-GB', {
+      maximumFractionDigits: 2, roundingMode: 'halfEven',
+    }) + '%';
     const reasons = {
       skipped_blank: 'A blank incident supplier is skipped before matching.',
       skipped_unknown: 'The whole name Unknown is skipped before matching.',
@@ -159,7 +163,7 @@
       embedded: 'All query characters appear together after spaces are removed.',
       short_inside_word: 'The characters occur inside a longer word or across a word boundary. A short query requires one whole word.',
       short_no_match: 'No whole reference word matches. Fuzzy matching starts at five characters.',
-      fuzzy_pass: percentage + ' similarity meets the ' + thresholdLabel + ' threshold.',
+      fuzzy_pass: percentage + ' similarity meets the ' + thresholdLabel + ' threshold. Finding records this percentage in fuzzy_similarity_pct.',
       fuzzy_below: 'The closest eligible word sequence scored ' + percentage + ', below the ' + thresholdLabel + ' threshold.',
       fuzzy_length: 'No adjacent word sequence is close enough in length to reach ' + thresholdLabel + '.',
     };
@@ -194,8 +198,12 @@
     byId('next-rule').firstChild.textContent = chapter === chapters.length - 1 ? 'Start again ' : 'Next rule ';
     const prep = config.id === 'prepare';
     byId('prepare-body').hidden = !prep;
-    byId('match-body').hidden = prep;
+    const ranking = config.id === 'ranking';
+    byId('ranking-body').hidden = !ranking;
+    byId('match-body').hidden = prep || ranking;
     byId('fuzzy-info').hidden = config.id !== 'fuzzy';
+    if (focusTitle) byId('guide-title').focus({ preventScroll: true });
+    if (ranking) return;
     const choice = selected.get(config.id) ?? 0;
     const change = index => {
       selected.set(config.id, index);
@@ -204,7 +212,6 @@
     };
     drawChoices(byId(prep ? 'prepare-choices' : 'match-choices'), examples[config.id], choice, change);
     change(choice);
-    if (focusTitle) byId('guide-title').focus({ preventScroll: true });
   }
 
   byId('compare-form').addEventListener('submit', event => {

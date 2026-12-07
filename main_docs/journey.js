@@ -6,7 +6,7 @@
       scope: 'Video conferencing licences only.', decision: 'NOT_LINKED', tone: 'excluded' },
     { id: 'E03', name: 'Estrada Soto Francisco', method: 'SUBSTRING', clue: 'Five letters inside Francisco',
       scope: 'Cisco provides WAN router support as a subcontractor. Covered branches unspecified.', decision: 'POSSIBLY_LINKED', tone: 'possible' },
-    { id: 'E04', name: 'misco', method: 'FUZZY', clue: 'C → m · 80% similarity',
+    { id: 'E04', name: 'misco', method: 'FUZZY', fuzzySimilarityPct: 80, clue: 'C → m',
       scope: 'Desktop hardware supply only.', decision: 'NOT_LINKED', tone: 'excluded' },
   ];
   const scenes = [...document.querySelectorAll('.scene')];
@@ -55,7 +55,7 @@
     element('finding-rows').innerHTML = candidates.map((row, index) => `
       <tr class="found-row" style="--delay:${index * 75}ms">
         <th scope="row">${row.id}</th><td class="supplier-text">${nameClue(row)}</td>
-        <td class="match">${row.method}</td><td class="clue">${row.clue}</td>
+        <td class="match">${row.method}</td><td>${row.fuzzySimilarityPct ?? ''}</td><td class="clue">${row.clue}</td>
       </tr>`).join('');
     removeRegister = window.mountRegister(element('register-graphic'), () => {
       table.classList.remove('scanning');
@@ -66,7 +66,7 @@
 
   function drawLinks() {
     element('linking-prompt').textContent = revealed
-      ? 'Each engagement is assessed independently.'
+      ? 'E01 receives Rank 1. Its contract covers WAN router support at the affected Leeds branch. The other three engagements have no confirmed link.'
       : 'Mark any leads before revealing the evidence.';
     element('linking-rows').innerHTML = candidates.map((row, index) => {
       const selected = guesses.has(row.id) ? 'checked' : '';

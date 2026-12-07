@@ -170,8 +170,10 @@
       function drawTable() {
         const { headers, rows, columns } = result;
         const summary = [
-          [columns.id, 'Engagement ID'], [columns.source_value, 'Matched source value'],
-          [columns.method, 'Match type'], [columns.source_field, 'Matched field']
+          [columns.id, 'Engagement ID'],
+          [columns.source_value, 'Matched source value'],
+          [columns.method, 'Match type'],
+          [columns.fuzzy_similarity_pct, 'Fuzzy similarity (%)']
         ];
         const labels = allColumns ? headers : summary.map(column => column[1]);
         const indices = allColumns ? headers.map((_,index) => index) : summary.map(column => headers.indexOf(column[0]));
@@ -197,7 +199,7 @@
         }
         el('rows').replaceChildren(fragment);
         el('table').className = allColumns ? 'raw' : 'summary';
-        el('table-window').hidden = !rows.length;
+        el('table-window').hidden = allColumns ? !rows.length : !result.match_count;
         el('table-window').scrollTop = 0;
         el('table-window').scrollLeft = 0;
         el('prev').disabled = page === 0;
@@ -212,11 +214,10 @@
         result = data;
         const matched = data.status === 'MATCHED';
         const count = data.match_count;
-        allColumns = !matched;
         el('status-tag').textContent = data.status;
         el('status-tag').dataset.status = data.status;
         el('status-tag').hidden = false;
-        el('views').hidden = !matched;
+        el('views').hidden = !data.rows.length;
         el('results-heading').textContent = matched ? count + (count === 1 ? ' candidate' : ' candidates') : 'Results';
         const descriptions = {
           MATCHED: '',

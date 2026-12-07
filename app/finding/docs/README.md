@@ -1,6 +1,6 @@
 # Finding candidate engagements
 
-Finding retrieves engagement records for incidents already attributed to a named supplier. A supplier can provide several services under different `ENGAGEMENT_ID` values, so one incident can produce many candidate rows. Linking subsequently compares the affected service with each candidate's recorded scope. [Project guide](../../../README.md) · [Linking guide](../../linking/docs/README.md)
+Finding retrieves engagement records for incidents already attributed to a named supplier. A supplier can provide several services under different `ENGAGEMENT_ID` values, so Finding returns up to 140 distinct engagements for each incident. Linking subsequently compares the affected service with each candidate's recorded scope. [Project guide](../../../README.md) · [Linking guide](../../linking/docs/README.md)
 
 ## Run and data flow
 
@@ -17,10 +17,14 @@ The entry point performs these steps in order.
 3. Clean incident supplier names and apply whole-name aliases.
 4. Read ENG_ALL and clean the available fields listed in `engagement.search_columns_eng`.
 5. Compare each selected incident with every engagement record and yield each matching field.
-6. Keep the strongest match for each incident–engagement pair and one status row for each selected incident with zero candidates.
+6. Keep the strongest match for each incident–engagement pair, rank the engagements and retain up to 140 per incident. Keep one status row for each selected incident with zero candidates.
 7. Save all results in `engagement_candidates.csv` and print the counts.
 
 Paths are relative to the project root in `finding.py`. Python callers can supply `input_dir`, `output_file` and `columns_file` to `main()`. [Entry point](../../../finding.py)
+
+To try a single supplier interactively, run `.\.venv\Scripts\python.exe open_finding.py` from the project root and press Ctrl+C in the terminal when finished. The evaluator uses the same ranking and limit and displays the results in memory. [Interactive tool guide](../test_finding/README.md)
+
+The sibling folder `app/finding/eval_finding/` is reserved for Finding evaluation work.
 
 ## Input files and formats
 
@@ -31,7 +35,7 @@ The column mapping identifies the role of each input and output header. The `can
 | Incidents | `data/input/CLASSIFIED_INCIDENTS.csv` | `class`, `classified_supplier_name` |
 | Engagements | `data/input/ENG_ALL.csv` | Engagement identifier and at least one header in `search_columns_eng` |
 
-For example, a mapping can search these three engagement fields.
+The project searches the following engagement fields in the listed order.
 
 ```yaml
 engagement:
@@ -65,16 +69,17 @@ The incident name and each configured engagement search field use the following 
 
 1. Convert the supplier name to lowercase.
 2. Delete periods, treat `&` as the word `and`, and replace each configured separator with a space.
-3. Split on whitespace and remove matching whole words.
-4. Join retained words with single spaces.
+3. Split on whitespace. Remove a listed legal ending only at the end of the name and only if the remaining words retain a letter or digit after ordinary word removal. Check two-word endings before individual words.
+4. Drop whole words in `WORDS_TO_REMOVE` and join the rest with single spaces.
 
 | Set | Current contents |
 | --- | --- |
-| `STOP_WORDS` | `a`, `an`, `and`, `of`, `on`, `the`, `holding`, `holdings`, `llm`, `partners`, `solution`, `solutions`, `vendor`, `global`, `bureau` |
-| `LEGAL_SUFFIXES` | `company`, `corp`, `corporation`, `inc`, `incorporated`, `limited`, `llc`, `llp`, `ltd`, `plc` |
+| `WORDS_TO_REMOVE` (common words) | `a`, `an`, `and`, `of`, `on`, `the`, `holding`, `holdings`, `llm`, `partners`, `solution`, `solutions`, `vendor`, `global`, `bureau`, `group` |
+| `WORDS_TO_REMOVE` (legal terms and company suffixes) | `company`, `corp`, `corporation`, `inc`, `incorporated`, `limited`, `llc`, `llp`, `ltd`, `plc` |
+| `LEGAL_NAME_ENDINGS` (terminal only) | `gmbh`, `sarl`, `ltda`, `pte ltd`, `pty ltd`, `pvt ltd`, `sdn bhd`, `sendirian berhad`. The five two-word endings also match their joined spellings as whole words. |
 | `SPECIAL_CHARACTERS` | Semicolons, commas, colon, Arabic semicolon and comma, round/square/curly brackets, hyphen/en dash/em dash, underscore, slash, backslash, vertical bar, and straight/curly double quotation marks |
 
-Listed words are removed wherever they appear. Digits and apostrophes are retained. For example, `A.B.C. & Studio 24 Ltd.` becomes `abc studio 24`. [Shared cleaning rules](../clean_names.py)
+Words in `WORDS_TO_REMOVE` are removed wherever they appear. For example, `Orion Pte.Ltd.` and `Orion GmbH` both become `orion`, while `GmbH Services` becomes `gmbh services`. Digits and apostrophes are retained. For example, `A.B.C. & Studio 24 Ltd.` becomes `abc studio 24`. [Shared cleaning rules](../clean_names.py)
 
 ## Whole-name aliases
 
@@ -85,7 +90,9 @@ gcp: Google
 azure: Microsoft
 bt: British Telecom
 successfactors: SAP
-amazon web services: AWS
+amazon web services: amazon
+aws: amazon
+google clould platfrom: google
 ```
 
 An alias applies once to a whole, nonempty cleaned incident name. For example, `Vendor G.C.P.` cleans to `gcp` and the alias gives the search name `google`. The longer name `GCP Support` keeps the search name `gcp support`. A later entry takes precedence when keys clean to the same name. [Alias file](../../../config/supplier_aliases.yml) · [Replacement functions](../replace_names.py)
@@ -122,20 +129,21 @@ The `fuzzy-match` library supplies normalized Levenshtein similarity. Its score 
 
 The fuzzy pass requires a query of at least five characters and similarity of at least 50%. It concatenates contiguous words from the cleaned reference field for comparison. Length bounds skip sequences that cannot reach the threshold. The first passing sequence establishes the match.
 
-For example, `Cisco` matches `Syscom` at exactly 50% (three edits across six characters). The candidate file records `FUZZY`. Against `Ricoh`, the score is 40% and the field does not match. [12 worked scenarios](matching.html)
+For example, comparing `Cisco` with `Syscom misco` records `FUZZY` with a similarity of 50%. The first word qualifies, so the search stops before the 80% match on the second word. Against `Ricoh` alone, the score is 40%, below the threshold. [12 worked scenarios](matching.html)
 
 ## Candidate deduplication
 
-The candidate CSV contains one row per matching `(incident_id, ENGAGEMENT_ID)` pair. Different engagement IDs can qualify for the same incident, and the same engagement ID can qualify for several incidents.
+The candidate CSV contains one row per retained `(incident_id, ENGAGEMENT_ID)` pair. Different engagement IDs can qualify for the same incident, and the same engagement ID can qualify for several incidents.
 
 | Condition | Row kept in the CSV |
 | --- | --- |
 | A pair has matches of different types | The strongest match and its full source row. Priority is `EXACT`, then `SUBSTRING`, then `FUZZY`. |
-| Several fields on the same source row tie on method | The first matching field in `search_columns_eng` order. |
-| Multiple source records share the strongest match type for a pair | The first such record in input order. |
+| Several fuzzy matches qualify for a pair | The row and field with the highest recorded similarity. |
+| Several fields on the same source row tie on method and score | The first matching field in `search_columns_eng` order. |
+| Multiple source records tie on the strongest method and score for a pair | The first such record in input order. |
 | An identifier is missing or blank | Finding uses the corresponding source row's position as its identity. Linking requires both IDs on each matched row. |
 
-Pairs appear in the order of their first match, even when a later record supplies the strongest match. For example, if incident `I01` matches `E07` by both `FUZZY` and `EXACT`, its output contains one `E07` row with `EXACT`. A match between `I02` and `E07` has its own output row. [Deduplication rules in code](../deduplicate_candidates.py)
+After deduplication, Finding keeps the first 140 engagements per incident in rank order: all available `EXACT` matches first, then `SUBSTRING`, then `FUZZY` by descending recorded similarity. Equally ranked engagements retain their first-match order, including ties at the cutoff. For example, if incident `I01` matches `E07` by both `FUZZY` and `EXACT`, the pair ranks as `EXACT`. The same engagement is ranked independently for incident `I02`. [Deduplication rules in code](../deduplicate_candidates.py)
 
 ## Output candidate file
 
@@ -143,7 +151,7 @@ The output is `data/output/engagement_candidates.csv`, a UTF-8 CSV with a BOM an
 
 1. All incident columns in input order.
 2. All engagement columns in input order.
-3. Four matching details followed by the Finding status.
+3. Five matching details followed by the Finding status.
 
 | Added column | Contents |
 | --- | --- |
@@ -151,11 +159,12 @@ The output is `data/output/engagement_candidates.csv`, a UTF-8 CSV with a BOM an
 | `matched_supplier_column` | Original ENG_ALL field producing the retained match |
 | `match_type` | `EXACT`, `SUBSTRING` or `FUZZY` |
 | `found_name_in_source` | Full original value from that engagement field |
+| `fuzzy_similarity_pct` | Similarity of the first qualifying word span in the retained `FUZZY` field, expressed as a number from 0 to 100 rounded to two decimal places. Empty for all other rows. |
 | `finding_status` | `MATCHED`, `NO_MATCH` or `INVALID_NAME` |
 
 An engagement header receives the prefix `ENG.` when it conflicts with an incident header or an added column. Any remaining combined-header conflict is rejected. CSV quoting preserves commas, quotes and embedded newlines. Source values are preserved as loaded, including leading zeros in identifiers.
 
-Each run writes one CSV. A `MATCHED` row holds one retained engagement. A selected incident with a usable search name and zero candidates gets one `NO_MATCH` row. A selected incident whose search name is empty after cleaning and alias replacement gets one `INVALID_NAME` row. Both incident-only rows preserve the incident source values, leave every engagement cell empty, and leave `matched_supplier_column`, `match_type` and `found_name_in_source` empty. `NO_MATCH` retains the standardised search name.
+Each run writes one CSV. A `MATCHED` row holds one retained engagement. A selected incident with a usable search name and zero candidates gets one `NO_MATCH` row. A selected incident whose search name is empty after cleaning and alias replacement gets one `INVALID_NAME` row. Both incident-only rows preserve the incident source values and leave the engagement fields, matched field, method, source value and similarity empty. `NO_MATCH` retains the standardised search name.
 
 If an incident ID repeats, any real match takes precedence over an incident-only row. When every occurrence misses, Finding retains the first usable search name, or the first selected row if all names are invalid. With zero selected incidents the CSV contains only its headers. [CSV writer](../save_csv.py)
 
@@ -169,7 +178,7 @@ If an incident ID repeats, any real match takes precedence over an incident-only
 | `BT` versus `btartbox` | The alias changes the query to `britishtelecom`. This pair produces zero matches. |
 | `ICE` versus `ICE Data Services`, or `INE` versus `UK-INE` | Each query is a complete word after cleaning. Both pairs produce `SUBSTRING`. |
 | `ICE` versus `Office Supplies`, `INE` versus `Online`, or `XY` versus `XYartbox` | Each query occurs inside a longer word. These pairs produce zero matches. |
-| Several services from one supplier | All distinct matching engagement IDs become candidates. |
+| Several services from one supplier | Each distinct matching ID competes for one of the 140 places for that incident. |
 | An abbreviation outside the alias file | Finding searches for the cleaned abbreviation using the rules for its length. |
 
 Removing common words can make different supplier names equal. For example, `Acme Holdings` and `Acme Solutions` both reduce to `acme`. Supplier status, geography, description and service category are carried forward. Retrieval uses the configured search fields.
@@ -196,5 +205,5 @@ The implementation loads tables and candidates into memory and scans all inciden
 | [replace_names.py](../replace_names.py) | Apply whole-name aliases to incident names |
 | [clean_suppliers.py](../clean_suppliers.py) | Reference comparison values |
 | [match_rows.py](../match_rows.py) | Compare supplier fields and yield matches in source order |
-| [deduplicate_candidates.py](../deduplicate_candidates.py) | Keep the strongest candidate per incident and engagement ID |
+| [deduplicate_candidates.py](../deduplicate_candidates.py) | Keep the strongest row per ID, rank candidates and limit each incident to 140 |
 | [save_csv.py](../save_csv.py) | Output headers and candidate file writing |
