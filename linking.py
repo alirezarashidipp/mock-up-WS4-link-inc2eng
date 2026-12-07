@@ -54,8 +54,8 @@ def main(candidates_file=CANDIDATES, output_file=OUTPUT, finding_status_column="
     output_file.parent.mkdir(parents=True, exist_ok=True)
     with FileLock(str(output_file) + ".lock", timeout=0):
         rows, needs_snapshot = read_progress(output_file, headers, source_rows, OUTPUT_COLUMNS)
-        remaining = pending_incidents(cases, rows, len(headers), OUTPUT_COLUMNS)
-        if needs_snapshot:
+        remaining, ranks_updated = pending_incidents(cases, rows, len(headers), OUTPUT_COLUMNS)
+        if needs_snapshot or ranks_updated:
             save_progress(output_file, [*headers, *OUTPUT_COLUMNS], rows)
         link_incidents(remaining, rows, headers, output_file)
     print(f"Complete: {len(cases)} incidents in {output_file}.")

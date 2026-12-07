@@ -38,7 +38,7 @@ This example shows the first three columns of the `engagements` table for one in
 | `ENGAGEMENT_ID` or `ENG.ENGAGEMENT_ID` header | Required. A matched row must have a nonblank engagement ID. An incident-only row must have an empty engagement ID. |
 | `finding_status` | `MATCHED` rows are candidates. `NO_MATCH` and `INVALID_NAME` rows keep their original positions and receive no assessment. A missing status column supports older candidate-only files. |
 | Additional selected fields | A missing column contributes `null` to the request for that field. |
-| Linking output columns in the input | `read_cases()` reserves the nine assessment column names for the output. |
+| Linking output columns in the input | `read_cases()` reserves the seven assessment column names for the output. |
 | Row width | Every row with cells must have exactly as many cells as the header, even if they are all empty. A shorter or longer row raises an error. |
 | Empty rows | A physical blank line or a full-width row of empty cells keeps its position in the output and receives no assessment. |
 | Header-only candidate file | Produces a header-only CSV and makes zero model requests when the required headers are present. |

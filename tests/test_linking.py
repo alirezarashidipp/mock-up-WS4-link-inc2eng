@@ -17,7 +17,6 @@ from app.linking.schema import EngagementAssessment, LinkingRanking
 
 EXPECTED_COLUMNS = [
     "incident_evidence_citation", "engagement_evidence_citation",
-    "incident_evidence_citation_strength", "engagement_evidence_citation_strength",
     "link_rationale", "link_decision", "link_rank", "link_rank_reason", "link_decision_confidence",
 ]
 SOURCE_HEADERS = ["incident_id", "incident_description", "ENG.ENGAGEMENT_ID", "ENGAGEMENT_NAME", "extra"]
@@ -42,7 +41,6 @@ def assessment(number, decision="NOT_LINKED"):
         "candidate_number": number,
         "incident_evidence_citation": [],
         "engagement_evidence_citation": [],
-        "engagement_evidence_citation_strength": "WEAK",
         "link_decision": decision,
         "link_rationale": "The documented service scope explains the decision.",
         "link_decision_confidence": "MEDIUM",
@@ -61,9 +59,8 @@ class LinkingTests(TestCase):
         self.connect = connection_patch.start()
         self.addCleanup(connection_patch.stop)
 
-    def return_assessments(self, *responses, incident_strengths=(), rankings=()):
+    def return_assessments(self, *responses, rankings=()):
         responses = iter(responses)
-        strengths = iter(incident_strengths)
         rankings = iter(rankings)
 
         def parse(**request):
@@ -74,7 +71,7 @@ class LinkingTests(TestCase):
                 ])
             else:
                 parsed = request["response_format"](
-                    incident_evidence_citation_strength=next(strengths, "STRONG"), assessments=next(responses)
+                    assessments=next(responses)
                 )
             message = SimpleNamespace(refusal=None, parsed=parsed)
             return SimpleNamespace(choices=[SimpleNamespace(message=message)])
@@ -191,7 +188,7 @@ class LinkingTests(TestCase):
                 result["link_rationale"] = f"Assessed ENG{start + number}."
                 batch.append(result)
             responses.append(batch)
-        self.return_assessments(*responses, incident_strengths=["MODERATE", "WEAK"])
+        self.return_assessments(*responses)
 
         linking.main(self.input, self.output)
 
@@ -206,8 +203,8 @@ class LinkingTests(TestCase):
         self.assertEqual([row[:len(SOURCE_HEADERS)] for row in saved], source)
         rationale = headers.index("link_rationale")
         self.assertEqual([row[rationale] for row in saved], [f"Assessed {row[2]}." for row in source])
-        strength = headers.index("incident_evidence_citation_strength")
-        self.assertEqual({row[strength] for row in saved}, {"MODERATE"})
+        self.assertEqual(headers, SOURCE_HEADERS + EXPECTED_COLUMNS)
+        self.assertEqual(len({call.kwargs["messages"][0]["content"] for call in calls}), 1)
 
     def test_single_link_across_30_engagements_needs_only_two_assessment_calls(self):
         source = candidate_rows("001", 30)
@@ -230,32 +227,41 @@ class LinkingTests(TestCase):
         headers, *rows = read_csv(self.output)
         self.assertEqual([row[:len(SOURCE_HEADERS)] for row in rows], source)
         self.assertEqual([row[headers.index("link_rank")] for row in rows], [""] * 29 + ["Rank 1"] * 2)
-        self.assertEqual([row[headers.index("link_rank_reason")] for row in rows], [""] * 29 + [reason] * 2)
+        self.assertEqual([row[headers.index("link_rank_reason")] for row in rows], [""] * len(rows))
+        self.assertEqual([row[headers.index("link_rationale")] for row in rows[-2:]], [reason, reason])
 
-    def test_later_batch_cannot_confirm_a_link_it_reports_as_unsupported(self):
-        source = candidate_rows("001", 21)
+    def test_resume_requires_reasons_for_compared_links(self):
+        source = candidate_rows("001", 2)
         write_csv(self.input, [SOURCE_HEADERS, *source])
-        linked = assessment(1, "LINKED")
-        linked["incident_evidence_citation"] = ["incident_description"]
-        linked["engagement_evidence_citation"] = ["ENGAGEMENT_NAME"]
-        self.return_assessments([assessment(n) for n in range(1, 21)], [linked],
-                                incident_strengths=["STRONG", "UNSUPPORTED"])
-        with self.assertRaisesRegex(ValueError, "unsupported evidence"):
+        first = ["[]", "[]", "WAN repair", "LINKED", "Rank 1", "", "HIGH"]
+        second = ["[]", "[]", "WAN support", "LINKED", "Rank 2", "Broader scope", "HIGH"]
+        write_csv(self.output, [SOURCE_HEADERS + EXPECTED_COLUMNS, source[0] + first, source[1] + second])
+        with self.assertRaisesRegex(ValueError, "Missing saved rank reason"):
             linking.main(self.input, self.output)
-        self.assertEqual(read_csv(self.output)[1:], [row + [""] * len(EXPECTED_COLUMNS) for row in source])
+        self.connect.assert_not_called()
+
+    def test_resume_converts_legacy_columns_without_reassessing_completed_rows(self):
+        source = candidate_rows("001", 1)[0]
+        write_csv(self.input, [SOURCE_HEADERS, source])
+        old = ["incident_evidence_citation_strength", "engagement_evidence_citation_strength"]
+        columns = EXPECTED_COLUMNS[:2] + old + EXPECTED_COLUMNS[2:]
+        result = ["incident_description", "ENGAGEMENT_NAME", "Covered service", "LINKED", "Rank 1", "", "HIGH"]
+        write_csv(self.output, [SOURCE_HEADERS + columns, source + result[:2] + ["STRONG", "MODERATE"] + result[2:]])
+        linking.main(self.input, self.output)
+        self.assertEqual(read_csv(self.output), [SOURCE_HEADERS + EXPECTED_COLUMNS, source + result])
+        self.connect.assert_not_called()
+
 
     def test_failed_second_batch_leaves_whole_incident_pending_for_resume(self):
         complete = candidate_rows("001", 20)
         pending = candidate_rows("002", 21)
         write_csv(self.input, [SOURCE_HEADERS, *complete, *pending])
         full_batch = [assessment(n) for n in range(1, 21)]
-        unsupported_link = assessment(1, "LINKED")
-        unsupported_link["incident_evidence_citation"] = ["incident_description"]
-        unsupported_link["engagement_evidence_citation"] = ["ENGAGEMENT_NAME"]
-        self.return_assessments(full_batch, full_batch, [unsupported_link],
-                                incident_strengths=["STRONG", "UNSUPPORTED", "STRONG"])
+        invalid = assessment(1, "LINKED")
+        invalid["link_rationale"] = " "
+        self.return_assessments(full_batch, full_batch, [invalid])
 
-        with self.assertRaisesRegex(ValueError, "unsupported evidence"):
+        with self.assertRaisesRegex(ValueError, "Missing link_rationale"):
             linking.main(self.input, self.output)
 
         headers, *saved = read_csv(self.output)
@@ -313,7 +319,7 @@ class LinkingTests(TestCase):
     def test_resume_accepts_existing_citation_text_without_rewriting_output(self):
         source = candidate_rows("001", 1)[0]
         write_csv(self.input, [SOURCE_HEADERS, source])
-        saved = ["incident_description: WAN outage", "[]", "WEAK", "WEAK", "Limited scope", "NOT_LINKED", "", "", "LOW"]
+        saved = ["incident_description: WAN outage", "[]", "Limited scope", "NOT_LINKED", "", "", "LOW"]
         original = [SOURCE_HEADERS + EXPECTED_COLUMNS, source + saved]
         write_csv(self.output, original)
 
@@ -403,7 +409,7 @@ class LinkingTests(TestCase):
         done = ["001", "WAN outage", "01", "WAN", ""]
         pending = ["002", "Supplier mentioned", "02", "Support", ""]
         write_csv(self.input, [SOURCE_HEADERS, done, pending])
-        previous = ["[]", "[]", "WEAK", "WEAK", "Earlier rationale", "POSSIBLY_LINKED", "", "", "LOW"]
+        previous = ["[]", "[]", "Earlier rationale", "POSSIBLY_LINKED", "", "", "LOW"]
         write_csv(self.output, [SOURCE_HEADERS + EXPECTED_COLUMNS, done + previous,
                                 pending + [""] * len(EXPECTED_COLUMNS)])
         self.return_assessments([assessment(1, "INSUFFICIENT_EVIDENCE")])
@@ -532,10 +538,10 @@ class LinkingTests(TestCase):
         source = ["001", "WAN outage", "01", "WAN", ""]
         write_csv(self.input, [SOURCE_HEADERS, source])
         columns = SOURCE_HEADERS + EXPECTED_COLUMNS
-        completed = ["", "", "STRONG", "WEAK", "Covered service", "LINKED", "Rank 1", "Direct fit", "HIGH"]
+        completed = ["", "", "Covered service", "LINKED", "Rank 1", "", "HIGH"]
         pending = self.output.with_suffix(".csv.pending")
         write_csv(self.output, [columns, source + [""] * len(EXPECTED_COLUMNS)])
-        write_csv(pending, [columns, source + completed])
+        write_csv(pending, [columns, source + completed[:-2] + ["Covered service", "HIGH"]])
         linking.main(self.input, self.output)
         self.assertEqual(read_csv(self.output), [columns, source + completed])
         self.assertFalse(pending.exists())
@@ -547,7 +553,7 @@ class LinkingTests(TestCase):
         columns = SOURCE_HEADERS + EXPECTED_COLUMNS
         original = [columns, source + [""] * len(EXPECTED_COLUMNS)]
         write_csv(self.output, original)
-        invalid = ["[]", "[]", "STRONG", "WEAK", "Limited scope", "typo", "", "", "LOW"]
+        invalid = ["[]", "[]", "Limited scope", "typo", "", "", "LOW"]
         pending = self.output.with_suffix(".csv.pending")
         write_csv(pending, [columns, source + invalid])
         with self.assertRaisesRegex(ValueError, "Invalid saved decision"):

@@ -16,8 +16,8 @@ def read_progress(path, headers, source_rows, output_columns):
         rows = [row + [""] * len(output_columns) for row in source_rows]
         return rows, True
 
-    rows = read_saved_rows(saved, headers, source_rows, output_columns)
-    return rows, saved == pending
+    rows, migrated = read_saved_rows(saved, headers, source_rows, output_columns)
+    return rows, migrated or saved == pending
 
 
 def read_saved_rows(path, source_headers, source_rows, output_columns):
@@ -25,7 +25,11 @@ def read_saved_rows(path, source_headers, source_rows, output_columns):
     with path.open(encoding="utf-8-sig", newline="") as stream:
         reader = csv.reader(stream, strict=True)
         headers = next(reader, None)
-        if headers != source_headers + list(output_columns):
+        expected = source_headers + list(output_columns)
+        offset = len(source_headers) + len(CITATION_COLUMNS)
+        old_ratings = ["incident_evidence_citation_strength", "engagement_evidence_citation_strength"]
+        migrated = headers == expected[:offset] + old_ratings + expected[offset:]
+        if headers != expected and not migrated:
             raise ValueError(f"{path.name} has different headers. Use a separate output for this input.")
         rows = list(reader)
 
@@ -35,7 +39,9 @@ def read_saved_rows(path, source_headers, source_rows, output_columns):
     for number, (row, source) in enumerate(zip(rows, source_rows), start=2):
         if len(row) != len(headers) or row[:source_width] != source:
             raise ValueError(f"{path.name} differs from the candidate CSV at row {number}.")
-    return rows
+        if migrated:
+            del row[offset:offset + len(old_ratings)]
+    return rows, migrated
 
 
 def saved_candidate_state(rows, row_numbers, source_width, output_columns):
@@ -53,7 +59,7 @@ def saved_candidate_state(rows, row_numbers, source_width, output_columns):
     rank = assessment.pop("link_rank")
     reason = assessment.pop("link_rank_reason")
     if rank or reason:
-        if assessment["link_decision"] != "LINKED" or not rank or not reason.strip():
+        if assessment["link_decision"] != "LINKED" or not rank:
             raise ValueError(f"Invalid saved rank or reason at CSV row {first_number}.")
     if any(value == "" for name, value in assessment.items() if name not in CITATION_COLUMNS):
         raise ValueError(f"Incomplete saved assessment at CSV row {first_number}.")
@@ -62,9 +68,12 @@ def saved_candidate_state(rows, row_numbers, source_width, output_columns):
 
 def pending_incidents(cases, rows, source_width, output_columns):
     unfinished = []
+    updated = False
+    reason_index = source_width + output_columns.index("link_rank_reason")
     for incident, candidates in cases.values():
         states = set()
         ranks = []
+        ranked_rows = []
         linked_count = 0
         for _, row_numbers in candidates.values():
             state = saved_candidate_state(rows, row_numbers, source_width, output_columns)
@@ -76,11 +85,20 @@ def pending_incidents(cases, rows, source_width, output_columns):
                     rank = row[source_width + output_columns.index("link_rank")]
                     if rank:
                         ranks.append(rank)
+                        ranked_rows.extend(row_numbers)
         if len(states) > 1:
             raise ValueError(f"Partial saved incident {incident['incident_id']}.")
         expected = [f"Rank {n}" for n in range(1, min(linked_count, MAX_RANKED) + 1)]
         if sorted(ranks) != expected:
             raise ValueError(f"Invalid saved ranking for incident {incident['incident_id']}.")
+        for number in ranked_rows:
+            row = rows[number - 2]
+            if linked_count == 1:
+                if row[reason_index]:
+                    row[reason_index] = ""
+                    updated = True
+            elif not row[reason_index].strip():
+                raise ValueError(f"Missing saved rank reason at CSV row {number}.")
         if "complete" not in states:
             unfinished.append((incident, candidates))
-    return unfinished
+    return unfinished, updated

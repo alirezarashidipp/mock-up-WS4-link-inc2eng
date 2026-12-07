@@ -7,8 +7,6 @@ CITATION_COLUMNS = ("incident_evidence_citation", "engagement_evidence_citation"
 
 OUTPUT_COLUMNS = (
     *CITATION_COLUMNS,
-    "incident_evidence_citation_strength",
-    "engagement_evidence_citation_strength",
     "link_rationale",
     "link_decision",
     "link_rank",

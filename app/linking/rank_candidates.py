@@ -19,7 +19,6 @@ def rank_linked_candidates(client, model, incident, engagements, assessments, de
     if len(linked) == 1:
         assessment = assessments[linked[0]]
         assessment["link_rank"] = "Rank 1"
-        assessment["link_rank_reason"] = assessment["link_rationale"]
         return
 
     incident_fields = build_incident_fields(incident, definitions["incident"])

@@ -38,8 +38,6 @@ def build_engagement_table(engagements):
 def request_decision(client, model, incident, engagements, definitions, prompt, temperature):
     incident_fields = build_incident_fields(incident, definitions["incident"])
     assessments = {}
-    incident_strength = None
-    batch_prompt = prompt
     for start in range(0, len(engagements), MAX_ENGAGEMENTS_PER_REQUEST):
         batch = engagements[start:start + MAX_ENGAGEMENTS_PER_REQUEST]
         payload = {
@@ -47,14 +45,8 @@ def request_decision(client, model, incident, engagements, definitions, prompt, 
             "field_definitions": {"engagement": definitions["engagement"]},
             "engagements": build_engagement_table(batch),
         }
-        decision = request_structured_response(client, model, payload, batch_prompt, temperature, LinkingDecision)
-        if incident_strength is None:
-            incident_strength = decision.incident_evidence_citation_strength
-            batch_prompt = (
-                f"{prompt}\nThe incident evidence strength was already rated {incident_strength}. "
-                "Use and return that same incident rating for this batch."
-            )
-        batch_assessments = assessments_by_number(decision, len(batch), incident_strength)
+        decision = request_structured_response(client, model, payload, prompt, temperature, LinkingDecision)
+        batch_assessments = assessments_by_number(decision, len(batch))
         for local_number, assessment in batch_assessments.items():
             number = start + local_number
             assessment["candidate_number"] = number
