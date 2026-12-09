@@ -9,6 +9,7 @@ The incident has already been attributed to a known supplier. Finding retrieves 
 | Candidate file | `data/output/engagement_candidates.csv` | Sole source of incident and engagement records |
 | System prompt | `app/linking/prompt.yml` | Separate prompts for assessment and ranking |
 | Response schema | `app/linking/schema.py` | Required response structure, labels and field definitions |
+| Shared input selection | [linking_fields.yml](../../../config/linking_fields.yml) | Ordered incident and engagement column lists for both assessment and ranking |
 | Incident definitions | `config/incident_columns.yml` | Descriptions of the 76 incident fields |
 | Engagement definitions | `config/engagement_columns.yml` | Descriptions of the 38 engagement fields |
 | Connection settings | Project-root `.env` | Provider, credentials, model or deployment, and temperature |
@@ -188,7 +189,7 @@ The Linking tests use synthetic CSVs and a mocked model client to exercise candi
 | --- | --- |
 | [linking.py](../../../linking.py) | Coordinate reading, resuming, requesting and saving each incident |
 | [read_cases.py](../read_cases.py) | Open the candidate CSV and group its records with their source row positions |
-| [fields.py](../fields.py) | Select and order model input fields |
+| [linking_fields.yml](../../../config/linking_fields.yml) | Select and order model input fields |
 | [read_instructions.py](../read_instructions.py) | Load the prompt and definitions for the selected model inputs |
 | [llm_connection.py](../llm_connection.py) | Read settings, authenticate and manage the provider client |
 | [decision.py](../decision.py) | Send the incident and engagement table and receive a structured response |

@@ -11,7 +11,6 @@ from pydantic import ValidationError
 
 import finding
 import linking
-from app.linking.fields import ENGAGEMENT_FIELDS, INCIDENT_FIELDS
 from app.linking.schema import EngagementAssessment, LinkingRanking
 
 
@@ -78,6 +77,32 @@ class LinkingTests(TestCase):
 
         self.client.chat.completions.parse.side_effect = parse
 
+    def test_linking_and_ranking_use_the_same_yaml_order(self):
+        config_dir = self.input.parent
+        for source in ("incident", "engagement"):
+            name = f"{source}_columns.yml"
+            (config_dir / name).write_bytes((linking.CONFIG_DIR / name).read_bytes())
+        (config_dir / "linking_fields.yml").write_text(
+            "incident_fields: [incident_description, incident_category]\n"
+            "engagement_fields: [ENGAGEMENT_NAME, ENGAGEMENT_STATUS_NAME]\n",
+            encoding="utf-8",
+        )
+        write_csv(self.input, [SOURCE_HEADERS, *candidate_rows("001", 2)])
+        self.return_assessments([assessment(1, "LINKED"), assessment(2, "LINKED")],
+                                rankings=[[(2, "Specific coverage."), (1, "Broader coverage.")]])
+        linking.main(self.input, self.output, config_dir=config_dir)
+
+        calls = self.client.chat.completions.parse.call_args_list
+        self.assertEqual(len(calls), 2)
+        for call in calls:
+            payload = json.loads(call.kwargs["messages"][1]["content"])
+            self.assertEqual([item["column_name"] for item in payload["incident"]],
+                             ["incident_description", "incident_category"])
+            columns = ["ENGAGEMENT_NAME", "ENGAGEMENT_STATUS_NAME"]
+            self.assertEqual(list(payload["field_definitions"]["engagement"]), columns)
+            self.assertEqual(payload["engagements"]["columns"], ["candidate_number", *columns])
+            self.assertEqual(payload["engagements"]["rows"], [[1, "WAN", None], [2, "WAN", None]])
+
     def test_reader_returns_headers_and_raw_rows(self):
         note = "First line, with a comma\n" + "x" * 150_000
         headers = ["reference", "note"]
@@ -122,13 +147,13 @@ class LinkingTests(TestCase):
         source_incident = {"incident_id": "001", "incident_description": incident}
         expected_fields = [
             {"column_name": name, "definition": definitions["incident"][name], "value": source_incident.get(name)}
-            for name in INCIDENT_FIELDS
+            for name in definitions["incident"]
         ]
         self.assertEqual(payload["incident"], expected_fields)
         self.assertEqual(payload["field_definitions"], {"engagement": definitions["engagement"]})
-        empty_fields = [None] * (len(ENGAGEMENT_FIELDS) - 2)
+        empty_fields = [None] * (len(definitions["engagement"]) - 2)
         self.assertEqual(payload["engagements"], {
-            "columns": ["candidate_number", *ENGAGEMENT_FIELDS],
+            "columns": ["candidate_number", *definitions["engagement"]],
             "rows": [
                 [1, "01", "WAN", *empty_fields],
                 [2, "02", "Monitoring", *empty_fields],

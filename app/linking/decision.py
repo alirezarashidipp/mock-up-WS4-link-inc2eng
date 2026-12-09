@@ -1,6 +1,5 @@
 import json
 
-from .fields import INCIDENT_FIELDS, ENGAGEMENT_FIELDS
 from .schema import LinkingDecision
 from .validate_response import assessments_by_number
 
@@ -17,7 +16,7 @@ def source_value(record, field):
 
 def build_incident_fields(incident, definitions):
     fields = []
-    for name in INCIDENT_FIELDS:
+    for name in definitions:
         fields.append({
             "column_name": name,
             "definition": definitions[name],
@@ -26,11 +25,11 @@ def build_incident_fields(incident, definitions):
     return fields
 
 
-def build_engagement_table(engagements):
-    columns = ["candidate_number", *ENGAGEMENT_FIELDS]
+def build_engagement_table(engagements, fields):
+    columns = ["candidate_number", *fields]
     rows = []
     for candidate_number, engagement in enumerate(engagements, start=1):
-        values = [source_value(engagement, field) for field in ENGAGEMENT_FIELDS]
+        values = [source_value(engagement, field) for field in fields]
         rows.append([candidate_number, *values])
     return {"columns": columns, "rows": rows}
 
@@ -43,7 +42,7 @@ def request_decision(client, model, incident, engagements, definitions, prompt, 
         payload = {
             "incident": incident_fields,
             "field_definitions": {"engagement": definitions["engagement"]},
-            "engagements": build_engagement_table(batch),
+            "engagements": build_engagement_table(batch, definitions["engagement"]),
         }
         decision = request_structured_response(client, model, payload, prompt, temperature, LinkingDecision)
         batch_assessments = assessments_by_number(decision, len(batch))
