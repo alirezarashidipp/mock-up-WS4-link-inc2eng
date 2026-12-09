@@ -12,7 +12,7 @@ Assessment and ranking requests use the same three JSON properties. An assessmen
 | `field_definitions` | Its `engagement` object contains the English definitions for the 38 selected engagement columns. |
 | `engagements` | A table with one shared `columns` list and one array in `rows` per distinct candidate in this batch, up to 20. |
 
-The field lists in `INCIDENT_FIELDS` and `ENGAGEMENT_FIELDS` determine selection and order. The two YAML files supply the definitions for those fields. An incident field with a missing value still carries its name and definition, with `value` set to `null`. Every engagement row follows the order in `engagements.columns`, including `null` cells. [Selected fields](../fields.py) · [Request builder](../decision.py)
+Edit `incident_fields` and `engagement_fields` in the shared YAML selection file to change the fields and order for both assessment and ranking. Each selected name needs an entry in its source definition file. The CSV reader uses the source IDs for grouping even when they are omitted from model requests. The two YAML files supply the definitions for those fields. An incident field with a missing value still carries its name and definition, with `value` set to `null`. Every engagement row follows the order in `engagements.columns`, including `null` cells. [Selected fields](../../../config/linking_fields.yml) · [Request builder](../decision.py)
 
 This example shows the first three columns of the `engagements` table for one incident.
 
@@ -38,7 +38,7 @@ This example shows the first three columns of the `engagements` table for one in
 | `ENGAGEMENT_ID` or `ENG.ENGAGEMENT_ID` header | Required. A matched row must have a nonblank engagement ID. An incident-only row must have an empty engagement ID. |
 | `finding_status` | `MATCHED` rows are candidates. `NO_MATCH` and `INVALID_NAME` rows keep their original positions and receive no assessment. A missing status column supports older candidate-only files. |
 | Additional selected fields | A missing column contributes `null` to the request for that field. |
-| Linking output columns in the input | `read_cases()` reserves the nine assessment column names for the output. |
+| Linking output columns in the input | `read_cases()` reserves the seven assessment column names for the output. |
 | Row width | Every row with cells must have exactly as many cells as the header, even if they are all empty. A shorter or longer row raises an error. |
 | Empty rows | A physical blank line or a full-width row of empty cells keeps its position in the output and receives no assessment. |
 | Header-only candidate file | Produces a header-only CSV and makes zero model requests when the required headers are present. |
@@ -51,7 +51,7 @@ When a supplier header collides with an incident header or a Finding detail colu
 
 Candidate rows are grouped by the recorded `incident_id`, following the order in which matched incidents first appear. All 76 selected incident values must agree across that incident's candidate rows. A difference raises an error before model processing. This comparison occurs before whitespace-only values are converted to `null`, so an empty cell and a whitespace string in otherwise repeated incident data can trigger a mismatch.
 
-Within an incident, an engagement is identified by the complete tuple of its 38 selected values. Identical tuples share one candidate and one model assessment. Their original row positions are retained, and the assessment is written to every matching position. Records with the same `ENGAGEMENT_ID` but different selected values are separate candidates.
+Within an incident, an engagement is identified by the complete tuple of its source ID and selected values. Identical tuples share one candidate and one model assessment. Their original row positions are retained, and the assessment is written to every matching position. Records with the same `ENGAGEMENT_ID` but different selected values are separate candidates.
 
 Distinct engagements keep their order of first appearance. Linking sends them in batches of up to 20, repeating the same incident data in every request. Candidate numbers start at 1 in each batch. The application maps each returned `candidate_number` to a candidate within that batch and then to its original CSV rows, regardless of response order. [Grouping and duplicate handling](../read_cases.py) · [Response mapping](../validate_response.py)
 
@@ -63,7 +63,7 @@ An empty cell, a whitespace-only value or an absent optional column becomes JSON
 
 The request includes `classified_supplier_name` and Finding's `standardised_supplier_name` as supplier selection context. The CSV also retains `class`, `matched_supplier_column`, `match_type`, `found_name_in_source` and `fuzzy_similarity_pct` from the candidate file. These five fields stay outside the model request.
 
-The request includes the raw source fields `supplier_name` and `unlisted_supplier_name`. It omits upstream classification outputs such as `recorded_cause`, `supplier_product_or_service` and `supplier_name_confidence` because they are outside `INCIDENT_FIELDS`. The CSV retains all original candidate file columns, including any extra fields. [Request field selection](../decision.py) · [CSV preservation](../../../linking.py)
+The request includes the raw source fields `supplier_name` and `unlisted_supplier_name`. It omits upstream classification outputs such as `recorded_cause`, `supplier_product_or_service` and `supplier_name_confidence` because they are outside the default `incident_fields` list. The CSV retains all original candidate file columns, including any extra fields. [Request field selection](../decision.py) · [CSV preservation](../../../linking.py)
 
 ## Incident fields
 

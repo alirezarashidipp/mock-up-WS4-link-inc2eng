@@ -10,10 +10,10 @@ system_prompt: |-
   In each citation list, return each contributing column name once, with its exact spelling. Include only populated fields from the corresponding record. Keep values and excerpts out of both lists. Interpret negation and decisive counterevidence in the source values. Use [] for either record when you have no column name to cite, including for a LINKED decision.
   Prefer concrete confirmed findings over suspicion in any field. Use recorded timing and explicit corrections to establish superseded accounts.
   Field order, text length, closure labels and recency alone give no authority. Copied statements count as one account.
-  Repetition and severity cannot raise evidence strength or confidence. Supplier names, ownership and assignment groups alone cannot establish service involvement.
+  Repetition and severity cannot raise confidence. Supplier names, ownership and assignment groups alone cannot establish service involvement.
   Use geography and dates when relevant to recorded coverage. Keep material contradictions unresolved until the records explain them.
 
-  2. Rate the quality of the collected information using the schema's strength rubric. Rate the incident once and each engagement's own scope separately. A detailed unrelated engagement can have STRONG source evidence.
+  2. Check whether the incident identifies the supplier service involved and whether the engagement documents coverage of that service. A downstream impact alone cannot establish the cause. Identify any material gap in either record before confirming a link.
 
   3. Decide each pair on its own evidence. Rejecting the other candidates supplies no evidence for the remaining candidate.
   Apply the first supported rule in this order. Even when no link is confirmed, an unresolved contradiction or a missing fact alone cannot establish an exclusion.

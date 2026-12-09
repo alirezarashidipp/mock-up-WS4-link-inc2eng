@@ -18,15 +18,6 @@ class EngagementAssessment(BaseModel):
         default=None,
         description="Exact column names from this engagement whose populated values support or challenge this link. Use [] when none apply."
     )
-    engagement_evidence_citation_strength: Literal["UNSUPPORTED", "WEAK", "MODERATE", "STRONG"] = Field(
-        description=(
-            "Rate this engagement's own scope. UNSUPPORTED means no usable service clue. "
-            "WEAK gives only a broad category, e.g. IT support. MODERATE identifies the service but a gap or "
-            "conflict changes what it could cover, e.g. WAN support for selected branches without saying which. "
-            "STRONG establishes the covered service and scope without material conflict, e.g. WAN support for all UK branches. Missing irrelevant "
-            "details do not lower the rating. An unrelated engagement can have STRONG evidence."
-        )
-    )
     link_decision: LinkDecision = Field(
         description=(
             "Assess this candidate independently. "
@@ -62,17 +53,6 @@ class LinkingRanking(BaseModel):
 class LinkingDecision(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
-    incident_evidence_citation_strength: Literal["UNSUPPORTED", "WEAK", "MODERATE", "STRONG"] = Field(
-        description=(
-            "Using the incident record alone, rate how clearly it identifies the supplier service, "
-            "component or activity implicated in the failure. "
-            "Use UNSUPPORTED when there is no usable service clue. "
-            "Use WEAK for a broad symptom or downstream impact. "
-            "Use MODERATE when a specific supplier service is implicated but a material detail "
-            "is missing or disputed. "
-            "Use STRONG when the record clearly establishes the implicated service and its material scope."
-        )
-    )
     assessments: list[EngagementAssessment] = Field(
         description=(
             "Return exactly one assessment for every supplied candidate_number, including excluded "

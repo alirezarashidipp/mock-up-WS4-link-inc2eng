@@ -1,6 +1,6 @@
 import csv
 
-from .fields import ENGAGEMENT_FIELDS, INCIDENT_FIELDS
+from .read_instructions import read_definitions
 from .save_results import OUTPUT_COLUMNS
 
 
@@ -16,13 +16,15 @@ def read_candidates(candidates_file):
     return headers, rows
 
 
-def read_cases(rows, headers, finding_status_column="finding_status"):
+def read_cases(rows, headers, finding_status_column="finding_status", definitions=None):
     if not headers or not all(headers) or len(headers) != len(set(headers)):
         raise ValueError("The candidate file contains blank or duplicate headers.")
     if any(name in headers for name in OUTPUT_COLUMNS):
         raise ValueError("The candidate file already contains a linking output column.")
+    if definitions is None:
+        definitions = read_definitions()
     engagement_columns = {}
-    for field in ENGAGEMENT_FIELDS:
+    for field in dict.fromkeys(["ENGAGEMENT_ID", *definitions["engagement"]]):
         prefixed = "ENG." + field
         engagement_columns[field] = prefixed if prefixed in headers else field
 
@@ -51,7 +53,8 @@ def read_cases(rows, headers, finding_status_column="finding_status"):
         if missing_incident_id or missing_engagement_id:
             raise ValueError(f"Missing incident_id or ENGAGEMENT_ID in candidate row {row_number}.")
 
-        incident = {field: row.get(field) for field in INCIDENT_FIELDS}
+        incident = {field: row.get(field) for field in definitions["incident"]}
+        incident["incident_id"] = incident_id
         if incident_id not in cases:
             cases[incident_id] = (incident, {})
         stored_incident, candidates = cases[incident_id]

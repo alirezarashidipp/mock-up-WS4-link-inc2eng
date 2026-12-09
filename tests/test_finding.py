@@ -42,11 +42,32 @@ class FindingTests(TestCase):
                 self.assertEqual(clean_name(f"Orion {ending}"), "orion")
         for source, expected in [
             ("Co-op", "co op"), ("SCA", "sca"), ("OrionGmbH", "oriongmbh"),
-            ("GmbH Services", "gmbh services"), ("Pte Network", "pte network"),
+            ("GmbH Services", "gmbh"), ("Pte Network", "pte network"),
             ("GmbH", "gmbh"), ("The GmbH", "gmbh"), ("Pte Ltd", "pte"),
         ]:
             with self.subTest(source=source):
                 self.assertEqual(clean_name(source), expected)
+
+    def test_marketing_cloud_is_removed_only_as_a_pair(self):
+        self.assertEqual(clean_name("Salesforce Marketing Cloud"), "salesforce")
+        self.assertEqual(clean_name("MARKETING-CLOUD Salesforce"), "salesforce")
+        self.assertEqual(clean_name("Marketing Cloud"), "")
+        self.assertEqual(clean_name("Marketing Analytics Cloud"), "marketing analytics cloud")
+        self.assertEqual(clean_name("MarketingCloud"), "marketingcloud")
+
+    def test_success_factors_is_removed_only_as_a_pair(self):
+        self.assertEqual(clean_name("SAP Success   Factors Ltd"), "sap")
+        self.assertEqual(clean_name("Success-Factors SAP"), "sap")
+        self.assertEqual(clean_name("Success Factors"), "")
+        self.assertEqual(clean_name("Success Capital Factors"), "success capital factors")
+        self.assertEqual(clean_name("SuccessFactors"), "successfactors")
+
+    def test_service_and_services_are_removed_as_whole_words_on_both_sources(self):
+        rows = self.run_finding([("I1", "SUPPLIER", "ServiceNow Service")],
+                                [("E1", "SERVICES ServiceNow", "", "")])
+        self.assertEqual(rows[0]["standardised_supplier_name"], "servicenow")
+        self.assertEqual(rows[0]["match_type"], "EXACT")
+        self.assertEqual(rows[0]["found_name_in_source"], "SERVICES ServiceNow")
 
     def test_legal_endings_match_on_both_sources_and_preserve_source_values(self):
         rows = self.run_finding([("I1", "SUPPLIER", "Orion Pte Ltd")], [("E1", "Orion GmbH", "", "")])

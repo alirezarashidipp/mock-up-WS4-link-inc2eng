@@ -19,7 +19,6 @@ def rank_linked_candidates(client, model, incident, engagements, assessments, de
     if len(linked) == 1:
         assessment = assessments[linked[0]]
         assessment["link_rank"] = "Rank 1"
-        assessment["link_rank_reason"] = assessment["link_rationale"]
         return
 
     incident_fields = build_incident_fields(incident, definitions["incident"])
@@ -33,7 +32,7 @@ def rank_linked_candidates(client, model, incident, engagements, assessments, de
         payload = {
             "incident": incident_fields,
             "field_definitions": {"engagement": definitions["engagement"]},
-            "engagements": build_engagement_table(records),
+            "engagements": build_engagement_table(records, definitions["engagement"]),
         }
         ranking = request_structured_response(client, model, payload, prompt, temperature, LinkingRanking)
         if len(ranking.ranked) != min(MAX_RANKED, len(group)):
