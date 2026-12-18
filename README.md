@@ -9,12 +9,23 @@ Both stages run from the project root and write to `data/output/`.
 | [Finding candidates](app/finding/docs/README.md) | `python finding.py` | `engagement_candidates.csv` | Matching incident–engagement pair, or one row for a selected incident with no candidate |
 | [Linking incidents](app/linking/docs/README.md) | `python linking.py` | `engagement_links.csv` | Source row in the candidate file |
 
+## Evaluate each stage independently
+
+Fill the two columns in the relevant `golden_source.csv` with reviewed examples. After installing the project dependencies, run either command from the project root. Each evaluator reads its own reference list and the original source CSVs in `data/input/`. Both work without any files in `data/output/`.
+
+| Guide | Golden source | Command | What counts as found |
+| --- | --- | --- | --- |
+| [Finding evaluation](finding_eval/README.md) | [input, must_be_found](finding_eval/golden_source.csv) | `python finding_eval/evaluate.py` | The retained candidates include the required original supplier name. Runs offline using `ENG_ALL.csv`. |
+| [Linking evaluation](linking_eval/README.md) | [incident_id, engagement_id](linking_eval/golden_source.csv) | `python linking_eval/evaluate.py` | The configured model returns `LINKED` for a reviewed pair from `CLASSIFIED_INCIDENTS.csv` and `ENG_ALL.csv`. This makes live provider requests. |
+
+Each evaluator writes `results/summary.csv` and `results/details.csv` inside its own folder. Recall is the percentage of listed expectations found. Both lists contain positive examples only, so precision cannot be inferred from these reports.
+
 ## Run the finder
 
 Finding reads its input and output CSV header names from [finding_columns.yml](config/finding_columns.yml). The defaults below produce the candidate format used by Linking.
 
 1. Put `CLASSIFIED_INCIDENTS.csv` in `data/input/`. It must contain the headers `class` and `classified_supplier_name`.
-2. In the same folder, supply `ENG_ALL.csv` with the engagement identifier and at least one field from `engagement.search_columns_eng`, such as `THIRD_PARTY_NAME`. Add, remove or reorder headers in this list to choose which fields Finding searches.
+2. In the same folder, supply `ENG_ALL.csv` with the engagement identifier and at least one field from `engagement.search_columns_eng`. Finding searches `THIRD_PARTY_NAME` first, then `THIRD_PARTY_NORMALISED_NAME`. Add, remove or reorder headers in this list to choose which fields Finding searches.
 3. Use UTF-8, comma-separated CSV files. The incident file has headers in the first row. For `ENG_ALL`, field names can run across the first row (one engagement per row) or down the first column (one engagement per column).
 
 From the project root on Windows, run:
@@ -27,7 +38,7 @@ python -m venv .venv
 
 For subsequent runs, use the last command.
 
-To search for a single supplier in the browser, run `.\.venv\Scripts\python.exe open_finding.py` from the project root. Press Ctrl+C in that terminal to stop the evaluator. [Evaluator guide](app/finding/test_finding/README.md)
+To search for one supplier in the browser, run `.\.venv\Scripts\python.exe open_finding.py` from the project root. The [Finding playground](finding_playground/README.md) displays matches in memory. Press Ctrl+C in that terminal to stop the local server.
 
 ## Read the results
 

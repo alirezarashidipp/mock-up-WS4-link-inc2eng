@@ -17,6 +17,10 @@ The incident has already been attributed to a known supplier. Finding retrieves 
 
 Paths above are relative to the project root. The entry point resolves its default paths from its own location. The [input field reference](input-fields.md) gives the complete field definitions and candidate file requirements. [Finding documentation](../../finding/docs/README.md)
 
+## Evaluate reviewed links independently
+
+Add known positive pairs to [linking_eval/golden_source.csv](../../../linking_eval/golden_source.csv) and run `python linking_eval/evaluate.py`. The [Linking evaluator](../../../linking_eval/README.md) resolves each pair directly from the two input CSVs and requests decisions from the configured provider. It measures the share of pairs assessed as `LINKED`. It skips ranking and writes separate reports in `linking_eval/results/`. Running Finding or the main Linking pipeline is unnecessary.
+
 ## Run Linking
 
 Install the project's dependencies using the setup commands in the root README, place the candidate file at the input location, and configure the provider. Run this command from the project root. [Project setup](../../../README.md)

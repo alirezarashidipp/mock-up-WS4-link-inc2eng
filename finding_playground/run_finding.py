@@ -1,4 +1,4 @@
-"""Serve the local, in-memory Finding evaluator."""
+"""Serve the local, in-memory Finding playground."""
 
 import argparse
 import csv
@@ -11,13 +11,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote
 
-# Read the project modules without creating bytecode files in the repository.
-sys.dont_write_bytecode = True
-EVAL_DIR = Path(__file__).resolve().parent
-sys.path.insert(0, str(EVAL_DIR.parents[2]))
+PLAYGROUND_DIR = Path(__file__).resolve().parent
+if __name__ == "__main__":
+    sys.path.insert(0, str(PLAYGROUND_DIR.parent))
 
 import finding
-from app.finding.test_finding.search import search_supplier
+from finding_playground.search import search_supplier
 
 APP_ID = "ws4-finding-evaluator"
 
@@ -36,7 +35,7 @@ def reference_label(path):
     return path.name
 
 
-class EvaluatorHandler(BaseHTTPRequestHandler):
+class PlaygroundHandler(BaseHTTPRequestHandler):
     def log_message(self, message, *args):
         if sys.stderr is not None:
             super().log_message(message, *args)
@@ -64,14 +63,14 @@ class EvaluatorHandler(BaseHTTPRequestHandler):
         origin = self.headers.get("Origin")
         if host in local_hosts and (origin is None or origin == "http://" + host):
             return True
-        self.reply(403, {"error": "Open the evaluator from its local server address."})
+        self.reply(403, {"error": "Open the playground from its local server address."})
         return False
 
     def do_GET(self):
         if not self.local_request():
             return
         if self.path in ("/", "/index.html"):
-            self.reply(200, (EVAL_DIR / "index.html").read_bytes(), "text/html; charset=utf-8")
+            self.reply(200, (PLAYGROUND_DIR / "index.html").read_bytes(), "text/html; charset=utf-8")
         elif self.path == "/api/reference":
             path = default_reference(self.server.reference_path)
             self.reply(200, {"app": APP_ID, "available": path.is_file(), "filename": path.name,
@@ -130,12 +129,12 @@ class FindingServer(ThreadingHTTPServer):
 def open_server(port):
     address = "127.0.0.1"
     try:
-        return FindingServer((address, 8765 if port is None else port), EvaluatorHandler)
+        return FindingServer((address, 8765 if port is None else port), PlaygroundHandler)
     except OSError as error:
         if error.errno != errno.EADDRINUSE or port is not None:
             raise
         print("Port 8765 is in use. Starting Finding on another local port.", flush=True)
-        return FindingServer((address, 0), EvaluatorHandler)
+        return FindingServer((address, 0), PlaygroundHandler)
 
 
 def main():
@@ -147,7 +146,7 @@ def main():
     with open_server(args.port) as server:
         server.reference_path = args.eng_all.resolve() if args.eng_all else None
         address = f"http://127.0.0.1:{server.server_port}/"
-        print(f"Finding evaluator: {address}", flush=True)
+        print(f"Finding playground: {address}", flush=True)
         print("Press Ctrl+C in this terminal to stop Finding.", flush=True)
         if not args.no_browser:
             webbrowser.open(address)

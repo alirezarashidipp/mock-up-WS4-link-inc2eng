@@ -22,9 +22,9 @@ The entry point performs these steps in order.
 
 Paths are relative to the project root in `finding.py`. Python callers can supply `input_dir`, `output_file` and `columns_file` to `main()`. [Entry point](../../../finding.py)
 
-To try a single supplier interactively, run `.\.venv\Scripts\python.exe open_finding.py` from the project root and press Ctrl+C in the terminal when finished. The evaluator uses the same ranking and limit and displays the results in memory. [Interactive tool guide](../test_finding/README.md)
+To try a single supplier in the [Finding playground](../../../finding_playground/README.md), run `.\.venv\Scripts\python.exe open_finding.py` from the project root and press Ctrl+C in the terminal when finished. The playground uses the same ranking and limit and displays the results in memory.
 
-The sibling folder `app/finding/eval_finding/` is reserved for Finding evaluation work.
+To measure recall offline, add reviewed name pairs to [finding_eval/golden_source.csv](../../../finding_eval/golden_source.csv) and run `python finding_eval/evaluate.py`. The [CSV evaluator](../../../finding_eval/README.md) searches `ENG_ALL.csv` directly and reports the first retained position for each required name. It uses the same matching rules and cap as Finding.
 
 ## Input files and formats
 
@@ -43,7 +43,6 @@ engagement:
   search_columns_eng:
     - THIRD_PARTY_NAME
     - THIRD_PARTY_NORMALISED_NAME
-    - PRAD_NAME
 ```
 
 List one or more distinct, nonblank CSV headers. Add a header to search it, remove it to stop searching it, or move it up to give it priority in a same-row tie. Finding skips headers absent from a particular CSV and reports an error if none of the configured search fields are present.
@@ -122,7 +121,7 @@ Finding compares the incident search name with each configured field in YAML ord
 | 2 | For 1–4 characters, the query equals one word in the cleaned reference field. For 5 or more, it occurs anywhere in the field with spaces removed. | `SUBSTRING` |
 | 3 | A query of at least 5 characters reaches the fuzzy similarity threshold against adjacent reference words | `FUZZY` |
 
-For example, an `AXA` incident matches `THIRD_PARTY_NAME = AXA UK` by substring and `PRAD_NAME = AXA` exactly on the same engagement. The saved candidate records `EXACT`, `PRAD_NAME` and the source value `AXA`.
+For example, an `AXA` incident matches `THIRD_PARTY_NAME = AXA UK` by substring and `THIRD_PARTY_NORMALISED_NAME = AXA` exactly on the same engagement. The saved candidate records `EXACT`, `THIRD_PARTY_NORMALISED_NAME` and the source value `AXA`.
 
 ### Fuzzy comparison
 

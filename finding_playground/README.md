@@ -1,6 +1,8 @@
-# Finding evaluator
+# Finding playground
 
-From a terminal in the project root on Windows, run:
+Use the playground to try a single supplier name in your browser. For recall across a list of reviewed names, use the [Finding evaluator](../finding_eval/README.md).
+
+Start the playground from the project root on Windows.
 
 ```powershell
 .\.venv\Scripts\python.exe open_finding.py
@@ -14,7 +16,7 @@ The default **Match summary** shows **Engagement ID**, **Matched source value**,
 
 The default address is [127.0.0.1:8765](http://127.0.0.1:8765/). If that port is busy, the launcher prints and opens a free local port. With the default server running, opening `index.html` directly also lets you type a name and submit it to that frontend. **Change reference** lets you choose another CSV for the current tab. The alternative default filename `data/input/ALL_ENG.csv` is also recognised.
 
-Finding reads the current column and alias configurations and applies the project's cleaning, matching and deduplication rules. Selected CSV data and search results are processed in memory. The evaluator writes no CSV files.
+Finding reads the current column and alias configurations and applies the project's cleaning, matching and deduplication rules. The playground processes the selected CSV and displays results in memory without writing any files.
 
 | Outcome | Result |
 | --- | --- |
@@ -23,7 +25,7 @@ Finding reads the current column and alias configurations and applies the projec
 | INVALID_NAME | Cleaning or alias replacement left an empty search name. |
 | SKIPPED | Finding skips a blank supplier name or the whole name Unknown. |
 
-To use a reference stored elsewhere as the default on every search:
+Use `--eng-all` to choose a different default register for every search.
 
 ```powershell
 .\.venv\Scripts\python.exe open_finding.py --eng-all "D:\exports\ALL_ENG.csv"
