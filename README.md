@@ -18,7 +18,7 @@ Fill the two columns in the relevant `golden_source.csv` with reviewed examples.
 | [Finding evaluation](finding_eval/README.md) | [input, must_be_found](finding_eval/golden_source.csv) | `python finding_eval/evaluate.py` | The retained candidates include the required original supplier name. Runs offline using `ENG_ALL.csv`. |
 | [Linking evaluation](linking_eval/README.md) | [incident_id, engagement_id](linking_eval/golden_source.csv) | `python linking_eval/evaluate.py` | The configured model returns `LINKED` for a reviewed pair from `CLASSIFIED_INCIDENTS.csv` and `ENG_ALL.csv`. This makes live provider requests. |
 
-Each evaluator writes `results/summary.csv` and `results/details.csv` inside its own folder. Recall is the percentage of listed expectations found. Both lists contain positive examples only, so precision cannot be inferred from these reports.
+Each evaluator writes `results/summary.csv` and `results/details.csv` inside its own folder. Finding places the original matched name in `found_name_in_source` beside `must_be_found` in `details.csv`. Recall is the percentage of listed expectations found. Both lists contain positive examples only, so precision cannot be inferred from these reports.
 
 ## Run the finder
 

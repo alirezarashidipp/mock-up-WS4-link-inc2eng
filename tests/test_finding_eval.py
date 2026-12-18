@@ -62,24 +62,34 @@ class FindingEvaluationTests(TestCase):
             ["Overall", "6", "4", "2", "66.67%", "5"],
         ])
         self.assertEqual(details, [
-            ["input", "must_be_found", "status", "match_type", "position", "similarity"],
-            ["Azure", "Microsoft UK", "FOUND", "SUBSTRING", "3", ""],
-            ["AB", "AB", "FOUND", "EXACT", "1", ""],
-            ["Azure", "  MICROSOFT   ltd. ", "FOUND", "EXACT", "1", ""],
-            ["Azure", "Microsoft Ltd", "MISSED", "", "", ""],
-            ["Azure", "Microsfot", "FOUND", "FUZZY", "4", "77.78"],
-            ["Azure", "Microsoft Europe", "MISSED", "", "", ""],
+            ["input", "must_be_found", "found_name_in_source", "status", "match_type", "position", "similarity"],
+            ["Azure", "Microsoft UK", "Microsoft UK", "FOUND", "SUBSTRING", "3", ""],
+            ["AB", "AB", "AB", "FOUND", "EXACT", "1", ""],
+            ["Azure", "  MICROSOFT   ltd. ", "Microsoft Ltd.", "FOUND", "EXACT", "1", ""],
+            ["Azure", "Microsoft Ltd", "", "MISSED", "", "", ""],
+            ["Azure", "Microsfot", "Microsfot", "FOUND", "FUZZY", "4", "77.78"],
+            ["Azure", "Microsoft Europe", "", "MISSED", "", "", ""],
         ])
         for filename in ("summary.csv", "details.csv"):
             self.assertTrue((self.results / filename).read_bytes().startswith(b"\xef\xbb\xbf"))
+
+    def test_first_source_spelling_is_preserved_once_per_expectation(self):
+        engagements = [
+            ["E1", "  GooGle   LLC ", ""],
+            ["E2", "Google LLC", ""],
+            ["E3", "Google UK", ""],
+        ]
+        summary, details = self.evaluate([["GCP", "google llc"]], engagements)
+        self.assertEqual(summary[1], ["GCP", "1", "1", "0", "100.00%", "3"])
+        self.assertEqual(details[1:], [["GCP", "google llc", "  GooGle   LLC ", "FOUND", "EXACT", "1", ""]])
 
     def test_candidate_limit_applies_before_comparing_names(self):
         engagements = [["S", "Cisco UK", ""]]
         engagements.extend([str(number), "Cisco", ""] for number in range(140))
         summary, details = self.evaluate([["Cisco", "Cisco UK"], ["Cisco", "Cisco"]], engagements)
         self.assertEqual(summary[1], ["Cisco", "2", "1", "1", "50.00%", "140"])
-        self.assertEqual(details[1][2:], ["MISSED", "", "", ""])
-        self.assertEqual(details[2][2:], ["FOUND", "EXACT", "1", ""])
+        self.assertEqual(details[1][2:], ["", "MISSED", "", "", ""])
+        self.assertEqual(details[2][2:], ["Cisco", "FOUND", "EXACT", "1", ""])
 
     def test_unmatched_invalid_and_skipped_inputs_have_no_candidates(self):
         queries = ["XYZ", "Services Ltd", "Unknown"]
@@ -88,7 +98,7 @@ class FindingEvaluationTests(TestCase):
         for row in summary[1:-1]:
             self.assertEqual(row[1:], ["1", "0", "1", "0.00%", "0"])
         self.assertEqual(summary[-1], ["Overall", "3", "0", "3", "0.00%", "0"])
-        self.assertEqual([row[2] for row in details[1:]], ["MISSED"] * 3)
+        self.assertEqual([row[3] for row in details[1:]], ["MISSED"] * 3)
 
     def test_uses_configured_headers_and_field_order(self):
         columns = finding.read_columns(finding.COLUMNS)
@@ -100,7 +110,7 @@ class FindingEvaluationTests(TestCase):
         with patch.object(finding, "COLUMNS", columns_path):
             summary, details = self.evaluate([["ABC", "ABC LLC"]], [["E1", "ABC Ltd", "ABC LLC"]])
         self.assertEqual(summary[1], ["ABC", "1", "1", "0", "100.00%", "1"])
-        self.assertEqual(details[1], ["ABC", "ABC LLC", "FOUND", "EXACT", "1", ""])
+        self.assertEqual(details[1], ["ABC", "ABC LLC", "ABC LLC", "FOUND", "EXACT", "1", ""])
 
     def test_invalid_expectations_fail_before_reading_engagements(self):
         headers = ["input", "must_be_found"]

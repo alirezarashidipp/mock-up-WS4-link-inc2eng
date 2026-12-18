@@ -17,7 +17,7 @@ GOLDEN_FILE = HERE / "golden_source.csv"
 INPUT = finding.INPUT
 RESULTS = HERE / "results"
 SUMMARY_COLUMNS = ["input", "expected", "found", "missed", "recall", "total_candidates"]
-DETAIL_COLUMNS = ["input", "must_be_found", "status", "match_type", "position", "similarity"]
+DETAIL_COLUMNS = ["input", "must_be_found", "found_name_in_source", "status", "match_type", "position", "similarity"]
 
 
 def name_key(name):
@@ -52,7 +52,7 @@ def read_expectations(path):
 
 
 def index_matches(candidates, headers, fields):
-    """Count every retained match and keep the first position of each source name."""
+    """Count every retained match and keep the first spelling and position of each name."""
     names = {}
     position = 0
     for values in candidates:
@@ -60,12 +60,13 @@ def index_matches(candidates, headers, fields):
         if row[fields["status"]] != "MATCHED":
             continue
         position += 1
-        key = name_key(row[fields["source_value"]])
+        source_name = row[fields["source_value"]]
+        key = name_key(source_name)
         if key in names:
             continue
         method = row[fields["method"]]
         similarity = row[fields["fuzzy_similarity_pct"]] if method == "FUZZY" else ""
-        names[key] = (method, position, similarity)
+        names[key] = (source_name, method, position, similarity)
     return names, position
 
 
@@ -101,10 +102,11 @@ def compare_names(expectations, matches_by_input):
     for query, name in expectations:
         match = matches_by_input[query].get(name_key(name))
         if match is None:
-            details.append([query, name, "MISSED", "", "", ""])
+            details.append([query, name, "", "MISSED", "", "", ""])
         else:
             found[query] += 1
-            details.append([query, name, "FOUND", *match])
+            source_name, method, position, similarity = match
+            details.append([query, name, source_name, "FOUND", method, position, similarity])
     return details, found
 
 

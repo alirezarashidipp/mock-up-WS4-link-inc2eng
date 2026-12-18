@@ -24,7 +24,7 @@ Paths are relative to the project root in `finding.py`. Python callers can suppl
 
 To try a single supplier in the [Finding playground](../../../finding_playground/README.md), run `.\.venv\Scripts\python.exe open_finding.py` from the project root and press Ctrl+C in the terminal when finished. The playground uses the same ranking and limit and displays the results in memory.
 
-To measure recall offline, add reviewed name pairs to [finding_eval/golden_source.csv](../../../finding_eval/golden_source.csv) and run `python finding_eval/evaluate.py`. The [CSV evaluator](../../../finding_eval/README.md) searches `ENG_ALL.csv` directly and reports the first retained position for each required name. It uses the same matching rules and cap as Finding.
+To measure recall offline, add reviewed name pairs to [finding_eval/golden_source.csv](../../../finding_eval/golden_source.csv) and run `python finding_eval/evaluate.py`. The [CSV evaluator](../../../finding_eval/README.md) searches `ENG_ALL.csv` directly and shows the original matched name beside each required name in `details.csv`, along with its first retained position. It uses the same matching rules and cap as Finding.
 
 ## Input files and formats
 

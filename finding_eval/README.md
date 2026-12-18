@@ -22,7 +22,7 @@ Each distinct input becomes one supplier incident for the search. The script tri
 
 Each successful run replaces two CSVs in `finding_eval/results/`.
 
-- **details.csv** follows golden row order. A row is `FOUND` when the required name matches a retained `found_name_in_source` value. Comparison ignores case and differences in whitespace. Punctuation and legal suffixes matter. A `MISSED` row has blank match details. Extra names receive no label.
+- **details.csv** has one row per expectation in golden source order. Next to `must_be_found`, `found_name_in_source` shows the first matching value from `ENG_ALL.csv` with its original spelling and spacing. Comparison ignores case and differences in whitespace. Punctuation and legal suffixes matter. A `FOUND` row includes the match details. A `MISSED` row leaves the source name and match details blank. Extra names produce no rows.
 - **summary.csv** shows expected, found and missed name counts, recall and total retained candidates per input. The final `Overall` row divides the total found by the total expected. For example, finding three of four required names gives 75% recall.
 
 `position` starts at 1 in the final candidate list. If three different engagement IDs return the same name, they occupy three positions and contribute three to `total_candidates`. The name counts once at its first position. `match_type` records the method at that position. `similarity` is the recorded percentage for a fuzzy match and stays blank for other methods. An incident with zero matches contributes zero candidates.
