@@ -1,0 +1,39 @@
+# Linking evaluation
+
+Measure how often the model confirms reviewed incident and engagement pairs. This check reads the source CSVs directly. It runs independently of Finding, its evaluation and the candidate CSV.
+
+## Run
+
+1. Add reviewed positive pairs to [golden_source.csv](golden_source.csv) with the two supplied headers. Use one row per pair. Keep identifiers as text to preserve leading zeros. The following rows are illustrative.
+
+   ```csv
+   incident_id,engagement_id
+   INC001,ENG001
+   INC001,ENG003
+   INC002,ENG007
+   ```
+
+2. Supply `data/input/CLASSIFIED_INCIDENTS.csv` with `incident_id` and `data/input/ENG_ALL.csv` with `ENGAGEMENT_ID`. The engagement register accepts headers across the first row or down the first column. Include the [configured evidence fields](../config/linking_fields.yml) needed to assess the service and scope.
+3. Install the [project dependencies](../README.md#run-the-finder) and set up the [Linking provider](../app/linking/docs/README.md#run-linking). Running this evaluator sends selected data to that provider and can incur usage charges.
+4. From the project root, run `python linking_eval/evaluate.py`. On Windows you can use `.\.venv\Scripts\python.exe linking_eval/evaluate.py`.
+
+## How the check works
+
+The evaluator trims surrounding ID whitespace, preserves case and checks every pair before contacting the model. An empty list, a blank ID, a duplicate pair, a missing ID or conflicting selected fields for the same requested ID stops the run. Repeated identical records are accepted.
+
+The evaluator uses the existing Linking prompt, field definitions, connection and response validation. It keeps a supplied `standardised_supplier_name`. If that field is blank, the shared cleaner and aliases can derive it from `classified_supplier_name`. This step supplies context to the model without searching for candidates.
+
+Only reviewed pairs reach the model. Requests group up to 20 engagements from the same incident. Each response maps back by local candidate number. This evaluation skips ranking.
+
+## Read the reports
+
+Each completed run replaces two CSVs in `linking_eval/results/`. The main pipeline files in `data/output/` stay untouched.
+
+- **details.csv** follows golden row order and records both IDs, `model_decision`, `confidence`, `status` and `link_rationale`. Only `LINKED` counts as `FOUND`. All other decisions count as `MISSED`.
+- **summary.csv** lists the number of incidents, expected links, counts for all four decisions, missed links and recall. If the model confirms three of four reviewed pairs, recall is 75%.
+
+These positive examples measure recall on the listed pairs. Measuring false positives requires reviewed examples that should be excluded.
+
+After each complete incident, the evaluator saves an `in_progress_*.csv` in the results folder. Rerun after an interruption to reuse completed incidents with matching inputs, prompt, field definitions, model name and temperature. A failed incident is assessed again. Successful completion removes the matching progress file so the next run measures a fresh set of decisions.
+
+Run `python -m unittest discover -s tests -p "test_linking_eval.py"` for synthetic inputs and mocked responses. These checks run offline.

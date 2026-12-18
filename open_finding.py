@@ -1,6 +1,6 @@
-"""Start the interactive Finding evaluator from the terminal."""
+"""Start the Finding playground from the terminal."""
 
-from app.finding.test_finding.run_finding import main
+from finding_playground.run_finding import main
 
 
 if __name__ == "__main__":
