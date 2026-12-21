@@ -17,6 +17,12 @@ The incident has already been attributed to a known supplier. Finding retrieves 
 
 Paths above are relative to the project root. The entry point resolves its default paths from its own location. The [input field reference](input-fields.md) gives the complete field definitions and candidate file requirements. [Finding documentation](../../finding/docs/README.md)
 
+## Prompt archive
+
+Linking and its evaluator read `system_prompt` from [prompt.yml](../prompt.yml). Linking also reads `ranking_prompt` from that file. Neither process loads archived files. [Version 1](../prompt_archive/prompt_v1.yml) contains the original prompts. The plain English assessment is active.
+
+Before editing the active file, save a copy under the next unused name in [prompt_archive/](../prompt_archive/), such as `prompt_v2.yml`. To restore an earlier assessment, copy only its `system_prompt` block into `prompt.yml` and leave `ranking_prompt` unchanged. For a fresh comparison, [use a separate output CSV](#saving-and-resuming) because Linking keeps completed decisions on resume.
+
 ## Evaluate reviewed links independently
 
 Add known positive pairs to [linking_eval/golden_source.csv](../../../linking_eval/golden_source.csv) and run `python linking_eval/evaluate.py`. The [Linking evaluator](../../../linking_eval/README.md) resolves each pair directly from the two input CSVs and requests decisions from the configured provider. It measures the share of pairs assessed as `LINKED`. It skips ranking and writes separate reports in `linking_eval/results/`. Running Finding or the main Linking pipeline is unnecessary.
