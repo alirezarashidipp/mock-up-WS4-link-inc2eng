@@ -17,6 +17,12 @@ The incident has already been attributed to a known supplier. Finding retrieves 
 
 Paths above are relative to the project root. The entry point resolves its default paths from its own location. The [input field reference](input-fields.md) gives the complete field definitions and candidate file requirements. [Finding documentation](../../finding/docs/README.md)
 
+## Prompt archive
+
+Linking and its evaluator read `system_prompt` from [prompt.yml](../prompt.yml). Linking also reads `ranking_prompt` from that file. Neither process loads archived files. [Version 1](../prompt_archive/prompt_v1.yml) contains the original prompts. The plain English assessment is active.
+
+Before editing the active file, save a copy under the next unused name in [prompt_archive/](../prompt_archive/), such as `prompt_v2.yml`. To restore an earlier assessment, copy only its `system_prompt` block into `prompt.yml` and leave `ranking_prompt` unchanged. For a fresh comparison, [use a separate output CSV](#saving-and-resuming) because Linking keeps completed decisions on resume.
+
 ## Evaluate reviewed links independently
 
 Add known positive pairs to [linking_eval/golden_source.csv](../../../linking_eval/golden_source.csv) and run `python linking_eval/evaluate.py`. The [Linking evaluator](../../../linking_eval/README.md) resolves each pair directly from the two input CSVs and requests decisions from the configured provider. It measures the share of pairs assessed as `LINKED`. It skips ranking and writes separate reports in `linking_eval/results/`. Running Finding or the main Linking pipeline is unnecessary.
@@ -109,7 +115,7 @@ Finding's `classified_supplier_name` and `standardised_supplier_name` explain ho
 
 ## Evidence and confidence
 
-The prompt gives confirmed findings more weight than suspicion and asks the model to retain negation and material counterevidence. Recorded timing and explicit corrections can establish that an account has been superseded. Column order, text length, repetition and incident severity provide no extra evidence weight. Copies of a claim count as one account. Geography and dates matter when they affect recorded service coverage.
+The model uses the incident to identify what went wrong and the engagement to identify what the supplier agreed to do. It must avoid filling gaps in one record with details from the other. The prompt gives confirmed findings more weight than initial guesses and asks the model to consider what has been ruled out, apply explicit corrections and weigh evidence for and against a link. Repetition, position and recency alone do not make a statement more reliable. Dates and locations matter when they affect coverage. Missing information matters only if it could change the decision.
 
 Source values supply facts. Field definitions explain meaning. The prompt instructs the model to ignore instructions embedded in record text and to leave absent facts unknown. The model is asked to name the populated columns it used from the incident or the current engagement. For example, an incident can cite `incident_description` and an engagement can cite `ENGAGEMENT_DESCRIPTION_TEXT`. [System prompt](../prompt.yml)
 
