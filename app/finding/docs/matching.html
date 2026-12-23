@@ -27,14 +27,14 @@
     <h1>Stage-one matching scenarios</h1>
     <div class="table-container">
       <table>
-        <caption>Reference field order for paired names: <strong>Name</strong> (<code>THIRD_PARTY_NAME</code>), then <strong>Normalized name</strong> (<code>THIRD_PARTY_NORMALISED_NAME</code>).</caption>
+        <caption>Finding searches only <code>THIRD_PARTY_NORMALISED_NAME</code>. The examples below show the source value and the cleaned text used for offline matching.</caption>
         <thead>
           <tr>
             <th scope="col">Scenario</th>
             <th scope="col">Input raw</th>
             <th scope="col">Input normalized</th>
-            <th scope="col">Reference raw</th>
-            <th scope="col">Reference normalized</th>
+            <th scope="col">Normalised name in ENG_ALL</th>
+            <th scope="col">Comparison text</th>
             <th scope="col">Candidate result</th>
           </tr>
         </thead>
@@ -45,7 +45,7 @@
             <td>pingidentity</td>
             <td>Ping Identity</td>
             <td>pingidentity</td>
-            <td><code>EXACT</code> on Name</td>
+            <td><code>EXACT</code></td>
           </tr>
           <tr>
             <th scope="row">2. Punctuation and suffix</th>
@@ -53,47 +53,47 @@
             <td>northstar</td>
             <td>North Star</td>
             <td>northstar</td>
-            <td><code>EXACT</code> on Name</td>
+            <td><code>EXACT</code></td>
           </tr>
           <tr>
-            <th scope="row">3. YAML alias</th>
+            <th scope="row">3. Abbreviation missing from the field</th>
             <td>GCP</td>
-            <td>google</td>
+            <td>gcp</td>
             <td>Google LLC</td>
             <td>google</td>
-            <td><code>EXACT</code> on Name</td>
+            <td>One <code>NO_MATCH</code> row. The cleaned field lacks the word <code>gcp</code>.</td>
           </tr>
           <tr>
-            <th scope="row">4. Both fields equal the input</th>
+            <th scope="row">4. Only THIRD_PARTY_NAME matches</th>
             <td>Acme</td>
             <td>acme</td>
-            <td>ACME / Acme</td>
-            <td>acme / acme</td>
-            <td><code>EXACT</code> on Name wins</td>
+            <td>Blank</td>
+            <td>Empty</td>
+            <td>One <code>NO_MATCH</code> row. Finding skips this engagement even if <code>THIRD_PARTY_NAME</code> contains Acme.</td>
           </tr>
           <tr>
-            <th scope="row">5. Exact match in the second field</th>
+            <th scope="row">5. Exact match in the normalised name</th>
             <td>Orion</td>
             <td>orion</td>
-            <td>Orion UK / ORION</td>
-            <td>orionuk / orion</td>
-            <td><code>EXACT</code> on Normalized name</td>
+            <td>ORION</td>
+            <td>orion</td>
+            <td><code>EXACT</code></td>
           </tr>
           <tr>
-            <th scope="row">6. Both fields contain the input</th>
+            <th scope="row">6. Name with a region</th>
             <td>Microsoft</td>
             <td>microsoft</td>
-            <td>Microsoft UK Ltd / MICROSOFT EMEA</td>
-            <td>microsoftuk / microsoftemea</td>
-            <td><code>SUBSTRING</code> on Name wins by YAML list order</td>
+            <td>MICROSOFT EMEA</td>
+            <td>microsoftemea</td>
+            <td><code>SUBSTRING</code></td>
           </tr>
           <tr>
             <th scope="row">7. Three-letter input as a whole word</th>
             <td>ICE</td>
             <td>ice</td>
-            <td>Office Supplies / ICE Data Services</td>
-            <td>officesupplies / icedataservices</td>
-            <td><code>SUBSTRING</code> on Normalized name. Only the second field contains the word <code>ice</code>.</td>
+            <td>ICE Data Services</td>
+            <td>icedata</td>
+            <td><code>SUBSTRING</code>. The cleaned name contains the word <code>ice</code>.</td>
           </tr>
           <tr>
             <th scope="row">8. Typo</th>
@@ -101,15 +101,15 @@
             <td>microsfot</td>
             <td>Microsoft Ltd</td>
             <td>microsoft</td>
-            <td><code>FUZZY</code> on Name. The candidate row records <code>77.78</code> in <code>fuzzy_similarity_pct</code>.</td>
+            <td><code>FUZZY</code>. The candidate row records <code>77.78</code> in <code>fuzzy_similarity_pct</code>.</td>
           </tr>
           <tr>
-            <th scope="row">9. Short name with an alias</th>
+            <th scope="row">9. Short name inside a longer word</th>
             <td>BT</td>
-            <td>britishtelecom</td>
+            <td>bt</td>
             <td>btartbox</td>
             <td>btartbox</td>
-            <td>One <code>NO_MATCH</code> row. The expanded incident name has no matching engagement.</td>
+            <td>One <code>NO_MATCH</code> row. The letters <code>bt</code> must form a whole word.</td>
           </tr>
           <tr>
             <th scope="row">10. Incident class is HSBC</th>
@@ -133,13 +133,13 @@
             <td>acme</td>
             <td>ENG-1: Acme / ENG-2: Acme UK Limited</td>
             <td>acme / acmeuk</td>
-            <td>Two rows: ENG-1 <code>EXACT</code>, ENG-2 <code>SUBSTRING</code>, both on Name.</td>
+            <td>ENG-1 gives an <code>EXACT</code> match and ENG-2 gives a <code>SUBSTRING</code> match.</td>
           </tr>
         </tbody>
       </table>
     </div>
     <h2>Which engagements reach the candidate CSV?</h2>
-    <p>Finding keeps one match per engagement ID within each incident. If two fields on the same engagement match <code>Cisco</code> with <code>FUZZY</code>, a field containing <code>misco</code> (80%) wins over one containing <code>Syscom</code> (50%).</p>
+    <p>Finding keeps one match per engagement ID within each incident. If two rows with the same ID match <code>Cisco</code> with <code>FUZZY</code>, the name <code>misco</code> (80%) wins over <code>Syscom</code> (50%).</p>
     <p>Finding ranks the unique IDs and retains up to 140. With 139 exact matches, one substring match and an 80% fuzzy match, the substring takes the last place. With 139 exact matches and only fuzzy matches remaining, the highest recorded fuzzy score takes that place. Equally ranked IDs keep their first-match order.</p>
   </main>
 </body>

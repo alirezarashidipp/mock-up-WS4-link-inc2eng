@@ -1,3 +1,4 @@
+import argparse
 from collections import Counter
 from pathlib import Path
 
@@ -9,15 +10,13 @@ from app.finding.deduplicate_candidates import deduplicate_candidates
 from app.finding.match_rows import find_matches
 from app.finding.read_incidents import read_incidents
 from app.finding.read_suppliers import read_suppliers
-from app.finding.replace_names import read_replacements, replace_incident_names
-from app.finding.save_csv import save_candidates
+from app.finding.save_csv import REVIEW_HEADERS, candidate_headers, save_candidates, save_csv
 from app.finding.select_incidents import select_incidents
 
 
 ROOT = Path(__file__).resolve().parent
 INPUT = ROOT / "data/input"
 OUTPUT = ROOT / "data/output/engagement_candidates.csv"
-ALIASES = ROOT / "config/supplier_aliases.yml"
 COLUMNS = ROOT / "config/finding_columns.yml"
 
 
@@ -56,7 +55,7 @@ def read_columns(path):
     return columns
 
 
-def main(input_dir=INPUT, output_file=OUTPUT, columns_file=COLUMNS):
+def main(input_dir=INPUT, output_file=OUTPUT, columns_file=COLUMNS, *, use_llm=False):
     output_file = Path(output_file)
     if output_file.suffix.lower() != ".csv":
         raise ValueError("Choose a CSV candidate output.")
@@ -64,19 +63,27 @@ def main(input_dir=INPUT, output_file=OUTPUT, columns_file=COLUMNS):
     columns = read_columns(columns_file)
     incident_fields = columns["incident"]
     engagement_fields = columns["engagement"]
-    replacements = read_replacements(ALIASES)
 
     incident_headers, incidents = read_incidents(input_dir, incident_fields)
     incidents = select_incidents(incidents, incident_fields["classification"], incident_fields["supplier"])
     incidents = clean_incidents(incidents, incident_fields["supplier"])
-    incidents = replace_incident_names(incidents, replacements)
 
     supplier_headers, suppliers = read_suppliers(input_dir, engagement_fields)
     suppliers = clean_suppliers(suppliers, engagement_fields["search_columns_eng"])
 
-    matches = find_matches(incidents, suppliers, incident_fields["identifier"], engagement_fields["identifier"],
-                           supplier_headers)
-    results = deduplicate_candidates(matches)
+    if use_llm:
+        from app.finding.assisted import run_assisted
+
+        candidate_headers(incident_headers, supplier_headers, columns["candidate"])
+        results, review = run_assisted(incidents, suppliers, supplier_headers, columns)
+        review_file = output_file.with_name(output_file.stem + "_review.csv")
+        save_csv(review_file, REVIEW_HEADERS, review)
+        print(f"Saved supplier search and exclusion details to {review_file}.")
+    else:
+        matches = find_matches(incidents, suppliers, incident_fields["identifier"], engagement_fields["identifier"],
+                               supplier_headers)
+        results = deduplicate_candidates(matches)
+
     save_candidates(output_file, incident_headers, supplier_headers, results, columns["candidate"])
     counts = Counter(row[-1] for row in results)
     print(f"Selected {len(incidents)} supplier incident rows. Saved {len(results)} Finding rows to {output_file}.")
@@ -84,4 +91,8 @@ def main(input_dir=INPUT, output_file=OUTPUT, columns_file=COLUMNS):
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description="Find supplier engagements for classified incidents.")
+    parser.add_argument("--llm", action="store_true",
+                        help="Send supplier names, descriptions, product or service and root cause to the configured model "
+                             "for name expansion and supplier filtering. The default search is offline.")
+    main(use_llm=parser.parse_args().llm)

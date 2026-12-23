@@ -4,28 +4,31 @@ This demo starts with an HSBC incident already attributed to a named supplier. O
 
 Both stages run from the project root and write to `data/output/`.
 
+Open the [interactive pipeline](main_docs/index.html#assisted) in a browser. Toggle the five supplier groups in the simulated BT case to see how filtering changes recall, the number of Linking requests and the ranked results. The [Finding rules](main_docs/finding-rules.html) show both search modes and the two model requests. These pages run locally without credentials.
+
 | Stage guide | Command | Output | One row per |
 | --- | --- | --- | --- |
-| [Finding candidates](app/finding/docs/README.md) | `python finding.py` | `engagement_candidates.csv` | Matching incident–engagement pair, or one row for a selected incident with no candidate |
+| [Finding candidates](app/finding/docs/README.md) | `python finding.py` or `python finding.py --llm` | `engagement_candidates.csv` | Matching incident–engagement pair, or one row for a selected incident with no candidate |
 | [Linking incidents](app/linking/docs/README.md) | `python linking.py` | `engagement_links.csv` | Source row in the candidate file |
 
 ## Evaluate each stage independently
 
-Fill the two columns in the relevant `golden_source.csv` with reviewed examples. After installing the project dependencies, run either command from the project root. Each evaluator reads its own reference list and the original source CSVs in `data/input/`. Both work without any files in `data/output/`.
+Fill the relevant two-column reference file with reviewed positives. After installing the project dependencies, run the chosen command from the project root. The evaluators read the original source CSVs in `data/input/` independently of production outputs.
 
 | Guide | Golden source | Command | What counts as found |
 | --- | --- | --- | --- |
 | [Finding evaluation](finding_eval/README.md) | [input, must_be_found](finding_eval/golden_source.csv) | `python finding_eval/evaluate.py` | The retained candidates include the required original supplier name. Runs offline using `ENG_ALL.csv`. |
+| [Assisted Finding evaluation](finding_eval/README.md#engagement-recall-before-and-after-filtering) | [incident_id, engagement_id](finding_eval/golden_engagements.csv) | `python finding_eval/evaluate.py --llm` | The reviewed engagement appears in the shortlist and survives filtering. Live model calls apply. |
 | [Linking evaluation](linking_eval/README.md) | [incident_id, engagement_id](linking_eval/golden_source.csv) | `python linking_eval/evaluate.py` | The configured model returns `LINKED` for a reviewed pair from `CLASSIFIED_INCIDENTS.csv` and `ENG_ALL.csv`. This makes live provider requests. |
 
-Each evaluator writes `results/summary.csv` and `results/details.csv` inside its own folder. Finding places the original matched name in `found_name_in_source` beside `must_be_found` in `details.csv`. Recall is the percentage of listed expectations found. Both lists contain positive examples only, so precision cannot be inferred from these reports.
+Reports contain `summary.csv` and `details.csv` under each evaluator's `results/`. Assisted Finding writes to `results/assisted/` and reports recall before and after filtering, candidate reduction and correct pairs removed. Try `python finding_eval/evaluate.py --example` for a synthetic report or `python finding_eval/evaluate.py --review data/output/engagement_candidates_review.csv` to score a saved review. Neither command calls the provider. Recall measures coverage of listed expectations. Positive examples alone cannot measure precision.
 
 ## Run the finder
 
 Finding reads its input and output CSV header names from [finding_columns.yml](config/finding_columns.yml). The defaults below produce the candidate format used by Linking.
 
 1. Put `CLASSIFIED_INCIDENTS.csv` in `data/input/`. It must contain the headers `class` and `classified_supplier_name`.
-2. In the same folder, supply `ENG_ALL.csv` with the engagement identifier and at least one field from `engagement.search_columns_eng`. Finding searches `THIRD_PARTY_NAME` first, then `THIRD_PARTY_NORMALISED_NAME`. Add, remove or reorder headers in this list to choose which fields Finding searches.
+2. In the same folder, supply `ENG_ALL.csv` with `ENGAGEMENT_ID` and `THIRD_PARTY_NORMALISED_NAME`. Both Finding modes search only `THIRD_PARTY_NORMALISED_NAME`. A blank value produces no match for that engagement. Finding preserves `THIRD_PARTY_NAME` in the output when supplied.
 3. Use UTF-8, comma-separated CSV files. The incident file has headers in the first row. For `ENG_ALL`, field names can run across the first row (one engagement per row) or down the first column (one engagement per column).
 
 From the project root on Windows, run:
@@ -36,27 +39,31 @@ python -m venv .venv
 .\.venv\Scripts\python.exe finding.py
 ```
 
-For subsequent runs, use the last command.
+For subsequent offline runs, use the last command. The default search keeps up to 140 distinct engagements per incident.
 
-To search for one supplier in the browser, run `.\.venv\Scripts\python.exe open_finding.py` from the project root. The [Finding playground](finding_playground/README.md) displays matches in memory. Press Ctrl+C in that terminal to stop the local server.
+For [LLM-assisted Finding](app/finding/docs/README.md#llm-assisted-finding), configure Linking's [OpenAI or Azure OpenAI settings](.env.example) in the project-root `.env`, then run `python finding.py --llm`. Live requests can incur charges. Both requests use the same incident fields — `classified_supplier_name`, `incident_description`, `supplier_product_or_service` and `problem_root_cause`. The second request adds only the numbered groups of supplier names found in the register.
+
+With `--llm`, Finding searches the cleaned original name and up to five distinct suggestions from the model. The model checks supplier names from up to 250 candidate engagements and returns one decision per distinct group in input order. A `1` keeps the group, including uncertain matches. A `0` removes a clearly different supplier. Inspect `data/output/engagement_candidates_review.csv` for the searches and each candidate's filtering decision.
+
+To search for one supplier in the browser, run `.\.venv\Scripts\python.exe open_finding.py` from the project root. The [Finding playground](finding_playground/README.md) offers offline and live assisted searches. **Try BT example** runs a simulated case locally and shows both model requests, the 250 matches and the 70 retained engagements. Results stay in memory. Press Ctrl+C in that terminal to stop the local server.
 
 ## Read the results
 
-Open `data/output/engagement_candidates.csv`. Finding selects rows whose `class` is exactly `SUPPLIER` and whose supplier name contains text. It skips the whole value `Unknown` regardless of case or surrounding whitespace. It cleans the incident name and every configured engagement search field, removing whole words such as `vendor`, `global`, `bureau`, `group`, `service`, `services` and `insurance`. It removes the phrases `success factors` and `marketing cloud`. For example, `SAP Success Factors` becomes `sap` and `Salesforce Marketing Cloud` becomes `salesforce`. The joined incident name `SuccessFactors` maps to `sap` through the alias file. It strips recognised legal endings such as `GmbH`, `Pte Ltd` and `Sdn Bhd` when a supplier name remains. It then applies whole-name YAML aliases to the incident name only. For example, `Vendor GCP` becomes `google` and matches `Google LLC`. The source spelling `google clould platfrom` also maps to `google`. Both `AWS` and `Amazon Web Services` map to `amazon`. The candidate file retains the original source values.
+Open `data/output/engagement_candidates.csv`. Finding selects rows whose `class` is exactly `SUPPLIER` and whose supplier name contains text. It skips the whole value `Unknown` regardless of case or surrounding whitespace. It cleans the incident name and every configured engagement search field, removing whole words such as `vendor`, `global`, `bureau`, `group`, `service`, `services` and `insurance`. It removes the phrases `success factors` and `marketing cloud`. For example, `SAP Success Factors` becomes `sap` and `Salesforce Marketing Cloud` becomes `salesforce`. It strips recognised legal endings such as `GmbH`, `Pte Ltd` and `Sdn Bhd` when a supplier name remains. For example, `B.T.` becomes `bt` and matches `BT UK`. With `--llm`, Finding also searches for `British Telecom` if the model suggests it. The candidate file retains the original source values.
 
-For a search name of one to four characters after alias replacement and space removal, `SUBSTRING` requires a whole word in the cleaned engagement field. For example, `ICE` matches `ICE Data Services` and skips `Office Supplies`. Queries of five or more characters can also match inside a word or across spaces. If neither `EXACT` nor `SUBSTRING` matches the field, these longer queries qualify for `FUZZY` at 50% Levenshtein similarity or higher against one or more adjacent words. [Matching rules](app/finding/docs/README.md#matching-rules-and-priority)
+For a search name of one to four characters after cleaning and space removal, `SUBSTRING` requires a whole word in the cleaned engagement field. For example, `ICE` matches `ICE Data Services` and skips `Office Supplies`. Queries of five or more characters can also match inside a word or across spaces. If neither `EXACT` nor `SUBSTRING` matches the field, these longer queries qualify for `FUZZY` at 50% Levenshtein similarity or higher against one or more adjacent words. [Matching rules](app/finding/docs/README.md#matching-rules-and-priority)
 
-Finding writes one CSV. Filter its `finding_status` column to see the outcome for each selected incident.
+Filter `finding_status` in the candidate CSV to see the outcome for each selected incident. Both modes use the same candidate columns. Run Linking separately on this file.
 
 | `finding_status` | Rows in `engagement_candidates.csv` |
 | --- | --- |
-| `MATCHED` | Up to 140 unique engagement IDs per incident, with original values from both sources. |
-| `NO_MATCH` | One row for an incident with a usable search name and zero matching engagements. The original incident and its search name are retained. |
-| `INVALID_NAME` | One row when the selected incident has an empty search name after cleaning and alias replacement. The original incident is retained. |
+| `MATCHED` | Up to 140 unique engagement IDs per incident offline, or up to 250 with `--llm`, with original values from both sources. |
+| `NO_MATCH` | One row for an incident with a usable search name and no remaining candidates, including when the filter excludes every group. The original incident and its search name are retained. |
+| `INVALID_NAME` | One row when the selected incident has an empty search name after cleaning. The original incident is retained. |
 
-For both incident-only statuses, the engagement fields and match details are empty except for the search name when available. Finding keeps the strongest match per engagement ID, then selects up to 140 IDs per incident. It ranks `EXACT` first, then `SUBSTRING`, then `FUZZY` by descending recorded similarity. Equally ranked IDs retain their first-match order. [Candidate deduplication rules](app/finding/docs/README.md#candidate-deduplication)
+For both incident-only statuses, the engagement fields and match details are empty except for the search name when available. Finding keeps the strongest match per engagement ID. It ranks `EXACT` first, then `SUBSTRING`, then `FUZZY` by descending recorded similarity. The assisted search ranks matches from the original name and all suggestions together, keeping up to 250 distinct engagements before filtering. [Candidate deduplication rules](app/finding/docs/README.md#candidate-deduplication)
 
-- `standardised_supplier_name` holds the incident name used in the comparison.
+- `standardised_supplier_name` holds the cleaned incident supplier name. Model suggestions never replace this value.
 - `matched_supplier_column` identifies the field that produced the retained match. When fields in the same row tie on method, the first in YAML order wins.
 - `match_type` records `EXACT`, `SUBSTRING` or `FUZZY`.
 - `found_name_in_source` contains the full original ENG_ALL value from the matched column.
@@ -72,7 +79,7 @@ Linking and its evaluator read the assessment prompt from [prompt.yml](app/linki
 
 Linking sends up to 20 distinct engagements from one incident per request. Requests run sequentially and repeat the incident in each batch. Both OpenAI and Azure OpenAI use a 180-second SDK request timeout.
 
-For example, if an Amazon name match returns 22 distinct engagements across hosting, connectivity and backup, Linking assesses 20 candidates in the first request and two in the second. If five are confirmed, one further request ranks those five and returns the strongest three. Set the input columns and their order for both Linking and Ranking in [linking_fields.yml](config/linking_fields.yml). Each request contains the incident, the engagement field definitions and the candidate records for that batch. Each of the 76 incident fields carries its column name, definition and value, including the classified supplier name and the search name after aliases. The request lists `candidate_number` and the 38 engagement fields once in `engagements.columns`. Each array in `engagements.rows` holds one candidate's values in that order. A clear supplier identity conflict yields `NOT_LINKED` even when services match. [LLM input columns](app/linking/docs/input-fields.md)
+For example, if an Amazon name match returns 22 distinct engagements across hosting, connectivity and backup, Linking assesses 20 candidates in the first request and two in the second. If five are confirmed, one further request ranks those five and returns the strongest three. Set the input columns and their order for both Linking and Ranking in [linking_fields.yml](config/linking_fields.yml). Each request contains the incident, the engagement field definitions and the candidate records for that batch. Each of the 76 incident fields carries its column name, definition and value, including the classified supplier name and its cleaned form. The request lists `candidate_number` and the 38 engagement fields once in `engagements.columns`. Each array in `engagements.rows` holds one candidate's values in that order. A clear supplier identity conflict yields `NOT_LINKED` even when services match. [LLM input columns](app/linking/docs/input-fields.md)
 
 For each candidate, Linking gathers evidence about the supplier service implicated in the failure and the engagement's scope, checks whether both records support a link, and records a decision and its rationale. `LINKED` requires defensible evidence from both records. `POSSIBLY_LINKED` requires a concrete service fit and a specific gap or conflict that prevents confirmation. `NOT_LINKED` requires evidence that excludes the candidate. `INSUFFICIENT_EVIDENCE` applies when the available information cannot establish or exclude a service fit, including when only the supplier name matches.
 

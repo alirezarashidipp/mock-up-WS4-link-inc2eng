@@ -1,6 +1,6 @@
 # Finding playground
 
-Use the playground to try a single supplier name in your browser. For recall across a list of reviewed names, use the [Finding evaluator](../finding_eval/README.md).
+Use the playground to inspect [Finding](../app/finding/docs/README.md) for one incident. For recall across reviewed cases, use the [Finding evaluator](../finding_eval/README.md).
 
 Start the playground from the project root on Windows.
 
@@ -10,19 +10,29 @@ Start the playground from the project root on Windows.
 
 With the project environment active, use `python open_finding.py`. The terminal prints the address and opens it in your browser. Press Ctrl+C in the same terminal to stop the server. Run the command again to reopen it.
 
-Type a supplier name and press **Enter**, or click **Run Finding**. The form searches `data/input/ENG_ALL.csv` automatically each time and displays the results below the search box. If the file is added while the page is open, press **Enter** again.
+## Choose a search
 
-The default **Match summary** shows **Engagement ID**, **Matched source value**, **Match type** and **Fuzzy similarity (%)** in that order. The percentage is filled only for `FUZZY` matches. A search with no candidates shows its status. Select **All columns** to inspect a full Finding row in source order. Each search returns up to 140 unique engagements: exact matches first, then substring matches, then fuzzy matches by descending recorded similarity. Results are paginated at 50 rows per page.
+- **Try BT example** uses a fictional register with 250 engagements and two simulated replies. Five name groups receive `[1,1,0,1,0]`, so 70 engagements remain. This runs locally without credentials or project data.
+- **Offline** is the default. Enter a supplier name and click **Run Finding** to search the register locally. The limit is 140 distinct engagements per incident.
+- **LLM assisted** uses the same model settings, prompts and matching code as `python finding.py --llm`. Configure [the provider](../.env.example) in the root `.env`. Both requests use the supplier name, incident description, supplier product or service and problem root cause. The last three fields are optional. The second request adds the numbered supplier names found in the register. **Run live search** sends these inputs to the configured provider and can incur charges. The shortlist contains up to 250 distinct engagements before filtering. [Fields sent in each request](../app/finding/docs/README.md#llm-assisted-finding)
+
+**Inspect LLM 1** shows the actual input, suggestions and system prompt. **View all matches** shows each matched query, method, score and group. **Inspect LLM 2** shows the distinct supplier groups and their ordered decisions. A `1` keeps every engagement in a group and a `0` excludes them. The filter is skipped when the search finds nothing. Expand **Supplier decisions** to see the names and counts, then switch between **Kept**, **All matches** and **Excluded**. **All columns** displays the candidate rows that Finding would save. The playground never writes the candidate or review CSV and never runs Linking.
+
+## Reference and results
+
+The form reads `data/input/ENG_ALL.csv` on each submission. If the file is added while the page is open, run the search again.
+
+The offline **Match summary** shows **Engagement ID**, **Matched source value**, **Match type** and **Fuzzy similarity (%)** in that order. The percentage is filled only for `FUZZY` matches. A search with no candidates shows its status. Both modes rank exact matches first, then substring matches, then fuzzy matches by descending recorded similarity. Results are paginated at 50 rows per page.
 
 The default address is [127.0.0.1:8765](http://127.0.0.1:8765/). If that port is busy, the launcher prints and opens a free local port. With the default server running, opening `index.html` directly also lets you type a name and submit it to that frontend. **Change reference** lets you choose another CSV for the current tab. The alternative default filename `data/input/ALL_ENG.csv` is also recognised.
 
-Finding reads the current column and alias configurations and applies the project's cleaning, matching and deduplication rules. The playground processes the selected CSV and displays results in memory without writing any files.
+Finding reads the current column configuration and applies the project's cleaning, matching and deduplication rules. The playground processes the selected CSV and displays results in memory without writing any files.
 
 | Outcome | Result |
 | --- | --- |
 | MATCHED | One row per retained incident–engagement pair. |
 | NO_MATCH | The search name was usable and no engagement matched. |
-| INVALID_NAME | Cleaning or alias replacement left an empty search name. |
+| INVALID_NAME | Cleaning left an empty search name. |
 | SKIPPED | Finding skips a blank supplier name or the whole name Unknown. |
 
 Use `--eng-all` to choose a different default register for every search.

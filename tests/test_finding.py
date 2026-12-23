@@ -207,31 +207,31 @@ class FindingTests(TestCase):
             ("SouthPrint NorthPoinx", self.search_fields[0], 70),
         ])
 
-    def test_shared_cleaning_and_incident_only_alias(self):
+    def test_shared_cleaning_keeps_abbreviations_without_expanding_them(self):
         incidents = [
             ("I1", "SUPPLIER", "B.T."), ("I2", "SUPPLIER", "North & Star 24 Holdings"),
         ]
         engagements = [
-            ("01", "British Telecom", "", ""), ("02", "British Telecommunications Ltd.", "", ""),
+            ("01", "British Telecom", "", ""), ("02", "BT UK Ltd.", "", ""),
             ("03", "btartbox", "BT", ""), ("04", "North-and-Star 24 Solution Ltd.", "", ""),
         ]
         rows = self.run_finding(incidents, engagements)
         actual = [(row[self.incident["supplier"]], row[self.candidate["search_name"]],
                    row[self.engagement["identifier"]], row[self.candidate["method"]]) for row in rows]
         self.assertEqual(actual, [
-            ("B.T.", "british telecom", "01", "EXACT"),
-            ("B.T.", "british telecom", "02", "SUBSTRING"),
+            ("B.T.", "bt", "03", "EXACT"),
+            ("B.T.", "bt", "02", "SUBSTRING"),
             ("North & Star 24 Holdings", "north star 24", "04", "EXACT"),
         ])
         self.assertEqual(rows[-1][self.candidate["source_value"]], "North-and-Star 24 Solution Ltd.")
 
-    def test_supplier_words_and_product_aliases_in_candidate_csv(self):
+    def test_cleaned_supplier_and_product_names_in_candidate_csv(self):
         cases = [
-            ("Vendor G.C.P.", "Google Global LLC", "google", "EXACT"),
-            ("SuccessFactors", "SAP (UK) LIMITED", "sap", "SUBSTRING"),
-            ("Amazon Web Services", "Amazon LLC", "amazon", "EXACT"),
-            ("AWS", "Amazon Web Services UK Ltd.", "amazon", "SUBSTRING"),
-            ("Google Clould Platfrom", "Google LLC", "google", "EXACT"),
+            ("Vendor G.C.P.", "GCP Global LLC", "gcp", "EXACT"),
+            ("SuccessFactors", "SAP SuccessFactors (UK) LIMITED", "successfactors", "SUBSTRING"),
+            ("Amazon Web Services", "Amazon Web LLC", "amazon web", "EXACT"),
+            ("AWS", "AWS UK Ltd.", "aws", "SUBSTRING"),
+            ("Google Clould Platfrom", "Google Cloud Platform LLC", "google clould platfrom", "FUZZY"),
             ("Equifax bureau", "Equifax Workforce Solutions LLC", "equifax", "SUBSTRING"),
             ("Vendoria GlobalNet Bureaucracy", "Vendoria GlobalNet Bureaucracy Ltd",
              "vendoria globalnet bureaucracy", "EXACT"),
@@ -257,7 +257,7 @@ class FindingTests(TestCase):
             ("003", "", "INVALID_NAME"),
         ])
         self.assertEqual(rows[0]["classified_supplier_name"], " B.T. ")
-        self.assertEqual(rows[0]["standardised_supplier_name"], "british telecom")
+        self.assertEqual(rows[0]["standardised_supplier_name"], "bt")
         self.assertEqual(rows[1][self.extra_field], "source, value")
         self.assertEqual(rows[3]["classified_supplier_name"], "Holding Solutions Ltd.")
         self.assertEqual(rows[3]["standardised_supplier_name"], "")
@@ -305,15 +305,15 @@ class FindingTests(TestCase):
         self.use_columns(columns)
 
         incidents = [("01", "SUPPLIER", "B.T."), ("02", "SUPPLIER", "Ltd")]
-        engagements = [("003", "BT", "British Telecom", "original value")]
+        engagements = [("003", "British Telecom", "BT", "original value")]
         rows = self.run_finding(incidents, engagements)
         self.assertEqual(len(rows), 2)
         self.assertEqual(rows[0][self.incident["identifier"]], "01")
         self.assertEqual(rows[0][self.engagement["identifier"]], "003")
         self.assertEqual(rows[0][self.candidate["method"]], "EXACT")
-        self.assertEqual(rows[0][self.candidate["search_name"]], "british telecom")
+        self.assertEqual(rows[0][self.candidate["search_name"]], "bt")
         self.assertEqual(rows[0][self.candidate["source_field"]], self.search_fields[1])
-        self.assertEqual(rows[0][self.candidate["source_value"]], "British Telecom")
+        self.assertEqual(rows[0][self.candidate["source_value"]], "BT")
         self.assertEqual(rows[0][self.candidate["fuzzy_similarity_pct"]], "")
         self.assertEqual(rows[0][self.status], "MATCHED")
         self.assertEqual(rows[1][self.incident["identifier"]], "02")
@@ -344,16 +344,14 @@ class FindingTests(TestCase):
         self.assertEqual(rows[0][self.candidate["source_field"]], fields[3])
         self.assertEqual(rows[0][self.candidate["source_value"]], "Microsoft Inc.")
 
-    def test_single_selected_field_ignores_matches_in_other_csv_columns(self):
-        first, second = self.search_fields
-        columns = read_columns(self.columns_file)
-        columns["engagement"]["search_columns_eng"] = [second]
-        self.use_columns(columns)
+    def test_default_search_uses_only_normalised_name_and_preserves_raw_name(self):
+        self.use_columns(read_columns(COLUMNS))
         rows = self.run_finding([("I1", "SUPPLIER", "AXA")], [
-            ("01", "AXA", "Unrelated"), ("02", "Other", "AXA"),
-        ], [first, second])
-        self.assertEqual([row[self.engagement["identifier"]] for row in rows], ["02"])
-        self.assertEqual(rows[0][self.candidate["source_field"]], second)
+            ("01", "AXA", "Unrelated"), ("02", "AXA", ""), ("03", "Other", "AXA"),
+        ], ["THIRD_PARTY_NAME", "THIRD_PARTY_NORMALISED_NAME"])
+        self.assertEqual([row["ENGAGEMENT_ID"] for row in rows], ["03"])
+        self.assertEqual(rows[0]["matched_supplier_column"], "THIRD_PARTY_NORMALISED_NAME")
+        self.assertEqual(rows[0]["THIRD_PARTY_NAME"], "Other")
 
     def test_vertical_engagement_csv_with_one_available_search_field(self):
         write_table(self.folder / "CLASSIFIED_INCIDENTS.csv",

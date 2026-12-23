@@ -21,7 +21,7 @@ Measure how often the model confirms reviewed incident and engagement pairs. Thi
 
 The evaluator trims surrounding ID whitespace, preserves case and checks every pair before contacting the model. An empty list, a blank ID, a duplicate pair, a missing ID or conflicting selected fields for the same requested ID stops the run. Repeated identical records are accepted.
 
-The evaluator uses the existing Linking prompt, field definitions, connection and response validation. It keeps a supplied `standardised_supplier_name`. If that field is blank, the shared cleaner and aliases can derive it from `classified_supplier_name`. This step supplies context to the model without searching for candidates.
+The evaluator uses the existing Linking prompt, field definitions, connection and response validation. It keeps a supplied `standardised_supplier_name`. If that field is blank, the evaluator cleans `classified_supplier_name` with the shared Finding cleaner to derive it. This step supplies context to the model without searching for candidates.
 
 Only reviewed pairs reach the model. Requests group up to 20 engagements from the same incident. Each response maps back by local candidate number. This evaluation skips ranking.
 

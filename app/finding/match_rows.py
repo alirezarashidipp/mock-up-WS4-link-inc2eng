@@ -23,18 +23,24 @@ def first_fuzzy_similarity_pct(query, value):
     return None
 
 
+def match_field(query, name, compact_name):
+    if query == compact_name:
+        return "EXACT", None
+    if query in compact_name and (len(query) > MAX_SHORT_NAME_LENGTH or query in name.split()):
+        return "SUBSTRING", None
+    if len(query) >= MIN_FUZZY_LENGTH:
+        similarity_pct = first_fuzzy_similarity_pct(query, name)
+        if similarity_pct is not None:
+            return "FUZZY", similarity_pct
+    return None
+
+
 def matching_columns(query, names):
     """Yield each matching field in configured order with its strongest method."""
     for column, (name, compact_name) in names.items():
-        if query == compact_name:
-            yield column, "EXACT", None
-        elif query in compact_name:
-            if len(query) > MAX_SHORT_NAME_LENGTH or query in name.split():
-                yield column, "SUBSTRING", None
-        elif len(query) >= MIN_FUZZY_LENGTH:
-            similarity_pct = first_fuzzy_similarity_pct(query, name)
-            if similarity_pct is not None:
-                yield column, "FUZZY", similarity_pct
+        match = match_field(query, name, compact_name)
+        if match is not None:
+            yield column, *match
 
 
 def record_key(row, id_column, row_number):
@@ -54,6 +60,29 @@ def matching_engagement_fields(query, suppliers, engagement_id_column):
             yield engagement_key, supplier, column, method, similarity_pct
 
 
+def find_expanded_matches(search_names, suppliers, engagement_id_column):
+    """Search all names for one incident, comparing each distinct cleaned field only once."""
+    queries = [(name, name.replace(" ", "")) for name in search_names if name]
+    matches_by_name = {}
+    for number, (supplier, names) in enumerate(suppliers):
+        for column, (name, compact_name) in names.items():
+            if name not in matches_by_name:
+                matches = []
+                for search_name, query in queries:
+                    match = match_field(query, name, compact_name)
+                    if match is not None:
+                        matches.append((search_name, *match))
+                matches_by_name[name] = matches
+            for search_name, method, score in matches_by_name[name]:
+                key = record_key(supplier, engagement_id_column, number)
+                yield key, supplier, column, search_name, method, score
+
+
+def incident_only_row(incident, name, supplier_headers):
+    status = "NO_MATCH" if name else "INVALID_NAME"
+    return [*incident.values(), *([""] * len(supplier_headers)), name, "", "", "", None, status]
+
+
 def find_matches(incidents, suppliers, incident_id_column, engagement_id_column, supplier_headers=None):
     """With engagement headers, yield full output rows including fuzzy similarity and status."""
     for incident_number, (incident, name) in enumerate(incidents):
@@ -68,7 +97,5 @@ def find_matches(incidents, suppliers, incident_id_column, engagement_id_column,
                 row.extend((similarity_pct, "MATCHED"))
             yield incident_key, engagement_key, method, row
         if not matched and supplier_headers is not None:
-            status = "NO_MATCH" if name else "INVALID_NAME"
-            empty_engagement = [""] * len(supplier_headers)
-            row = [*incident.values(), *empty_engagement, name, "", "", "", None, status]
-            yield incident_key, None, status, row
+            row = incident_only_row(incident, name, supplier_headers)
+            yield incident_key, None, row[-1], row

@@ -31,7 +31,7 @@ class FindingEvaluationTests(TestCase):
 
     def evaluate(self, expectations, engagements):
         write_csv(self.golden, [["input", "must_be_found"], *expectations])
-        write_csv(self.engagements, [["ENGAGEMENT_ID", "THIRD_PARTY_NAME", "THIRD_PARTY_NORMALISED_NAME"], *engagements])
+        write_csv(self.engagements, [["ENGAGEMENT_ID", "THIRD_PARTY_NORMALISED_NAME", "THIRD_PARTY_NAME"], *engagements])
         main(self.golden, self.folder, self.results)
         summary = read_csv(self.results / "summary.csv")
         details = read_csv(self.results / "details.csv")
@@ -39,15 +39,15 @@ class FindingEvaluationTests(TestCase):
 
     def test_retained_names_positions_and_pooled_recall_in_golden_order(self):
         expectations = [
-            ["Azure", "Microsoft UK"],
+            ["Microsoft", "Microsoft UK"],
             ["AB", "AB"],
-            ["Azure", "  MICROSOFT   ltd. "],
-            ["Azure", "Microsoft Ltd"],
-            ["Azure", "Microsfot"],
-            ["Azure", "Microsoft Europe"],
+            ["Microsoft", "  MICROSOFT   ltd. "],
+            ["Microsoft", "Microsoft Ltd"],
+            ["Microsoft", "Microsfot"],
+            ["Microsoft", "Microsoft Europe"],
         ]
         engagements = [
-            ["E1", "Microsoft Europe", "Microsoft Ltd."],
+            ["E1", "Microsoft Ltd.", "Microsoft Europe"],
             ["E1", "Microsoft", ""],
             ["E2", "Microsoft Ltd.", ""],
             ["E3", "Microsoft UK", ""],
@@ -57,18 +57,18 @@ class FindingEvaluationTests(TestCase):
         summary, details = self.evaluate(expectations, engagements)
         self.assertEqual(summary, [
             ["input", "expected", "found", "missed", "recall", "total_candidates"],
-            ["Azure", "5", "3", "2", "60.00%", "4"],
+            ["Microsoft", "5", "3", "2", "60.00%", "4"],
             ["AB", "1", "1", "0", "100.00%", "1"],
             ["Overall", "6", "4", "2", "66.67%", "5"],
         ])
         self.assertEqual(details, [
             ["input", "must_be_found", "found_name_in_source", "status", "match_type", "position", "similarity"],
-            ["Azure", "Microsoft UK", "Microsoft UK", "FOUND", "SUBSTRING", "3", ""],
+            ["Microsoft", "Microsoft UK", "Microsoft UK", "FOUND", "SUBSTRING", "3", ""],
             ["AB", "AB", "AB", "FOUND", "EXACT", "1", ""],
-            ["Azure", "  MICROSOFT   ltd. ", "Microsoft Ltd.", "FOUND", "EXACT", "1", ""],
-            ["Azure", "Microsoft Ltd", "", "MISSED", "", "", ""],
-            ["Azure", "Microsfot", "Microsfot", "FOUND", "FUZZY", "4", "77.78"],
-            ["Azure", "Microsoft Europe", "", "MISSED", "", "", ""],
+            ["Microsoft", "  MICROSOFT   ltd. ", "Microsoft Ltd.", "FOUND", "EXACT", "1", ""],
+            ["Microsoft", "Microsoft Ltd", "", "MISSED", "", "", ""],
+            ["Microsoft", "Microsfot", "Microsfot", "FOUND", "FUZZY", "4", "77.78"],
+            ["Microsoft", "Microsoft Europe", "", "MISSED", "", "", ""],
         ])
         for filename in ("summary.csv", "details.csv"):
             self.assertTrue((self.results / filename).read_bytes().startswith(b"\xef\xbb\xbf"))
@@ -79,9 +79,14 @@ class FindingEvaluationTests(TestCase):
             ["E2", "Google LLC", ""],
             ["E3", "Google UK", ""],
         ]
-        summary, details = self.evaluate([["GCP", "google llc"]], engagements)
-        self.assertEqual(summary[1], ["GCP", "1", "1", "0", "100.00%", "3"])
-        self.assertEqual(details[1:], [["GCP", "google llc", "  GooGle   LLC ", "FOUND", "EXACT", "1", ""]])
+        summary, details = self.evaluate([["Google", "google llc"]], engagements)
+        self.assertEqual(summary[1], ["Google", "1", "1", "0", "100.00%", "3"])
+        self.assertEqual(details[1:], [["Google", "google llc", "  GooGle   LLC ", "FOUND", "EXACT", "1", ""]])
+
+    def test_offline_evaluation_does_not_expand_product_names(self):
+        summary, details = self.evaluate([["Azure", "Microsoft Ltd"]], [["E1", "Microsoft Ltd", ""]])
+        self.assertEqual(summary[1], ["Azure", "1", "0", "1", "0.00%", "0"])
+        self.assertEqual(details[1], ["Azure", "Microsoft Ltd", "", "MISSED", "", "", ""])
 
     def test_candidate_limit_applies_before_comparing_names(self):
         engagements = [["S", "Cisco UK", ""]]
@@ -102,7 +107,7 @@ class FindingEvaluationTests(TestCase):
 
     def test_uses_configured_headers_and_field_order(self):
         columns = finding.read_columns(finding.COLUMNS)
-        columns["engagement"]["search_columns_eng"] = ["THIRD_PARTY_NORMALISED_NAME", "THIRD_PARTY_NAME"]
+        columns["engagement"]["search_columns_eng"] = ["THIRD_PARTY_NAME", "THIRD_PARTY_NORMALISED_NAME"]
         columns["candidate"]["source_value"] = "retained_value"
         columns["candidate"]["method"] = "method"
         columns_path = self.folder / "columns.yml"

@@ -111,7 +111,7 @@ The relevant engagement may be outside the supplied list. Zero, one or several c
 | `INSUFFICIENT_EVIDENCE` | The available information is too sparse or generic to establish a concrete service fit or exclude the candidate. A supplier-name match alone falls here. |
 
 
-Finding's `classified_supplier_name` and `standardised_supplier_name` explain how the candidate was selected. For example, a candidate file can record Azure as the classified name and microsoft as its search name. Accept this alias. A missing name or different spelling alone does not establish an identity conflict. A confirmed link requires service evidence from both sides. Eliminating other candidates provides no evidence for the remaining one.
+Finding records the original name in `classified_supplier_name` and its cleaned form in `standardised_supplier_name`. For example, `B.T.` becomes `bt`. A suggested search term stays in the Finding review CSV. A missing name or different spelling alone does not establish an identity conflict. A confirmed link requires service evidence from both sides. Eliminating other candidates provides no evidence for the remaining one.
 
 ## Evidence and confidence
 

@@ -1,0 +1,7 @@
+incident_id,classified_supplier_name,standardised_supplier_name,alternative_names,ENGAGEMENT_ID,supplier_number,matched_query,query_source,matched_supplier_column,found_name_in_source,match_type,fuzzy_similarity_pct,filter_decision
+I01,BT,bt,british telecom,E01,1,bt,STANDARDISED,THIRD_PARTY_NAME,BT UK,SUBSTRING,,KEPT
+I01,BT,bt,british telecom,E02,2,bt,STANDARDISED,THIRD_PARTY_NAME,BT Travel,SUBSTRING,,EXCLUDED
+I01,BT,bt,british telecom,E03,3,bt,STANDARDISED,THIRD_PARTY_NAME,BT Ireland,SUBSTRING,,EXCLUDED
+I02,IBM,ibm,,E05,1,ibm,STANDARDISED,THIRD_PARTY_NAME,IBM,EXACT,,KEPT
+I02,IBM,ibm,,E06,1,ibm,STANDARDISED,THIRD_PARTY_NAME,IBM,EXACT,,KEPT
+I03,ZX,zx,,,,,,,,,,NO_MATCH

@@ -32,7 +32,6 @@
 
   const get = id => document.getElementById(id);
   const panel = get('map-panel');
-  const journey = get('journey-panel');
   const candidates = get('map-candidates');
   const other = get('map-others');
   const evidence = get('map-evidence');
@@ -194,25 +193,23 @@
     }
   }
 
-  const tabs = [get('journey-tab'), get('map-tab')];
+  const tabs = [get('assisted-tab'), get('journey-tab'), get('map-tab')];
+  const hashes = ['#assisted', '#case-journey', '#pipeline-map'];
 
   function showView() {
-    const showMap = location.hash === '#pipeline-map';
-    const previous = showMap ? journey : panel;
-    const moveFocus = previous.contains(document.activeElement);
-    journey.hidden = showMap;
-    panel.hidden = !showMap;
-    const current = showMap ? tabs[1] : tabs[0];
+    const current = tabs[hashes.indexOf(location.hash)] || tabs[0];
     for (const tab of tabs) {
+      const target = get(tab.getAttribute('aria-controls'));
+      if (tab !== current && target.contains(document.activeElement)) current.focus();
+      target.hidden = tab !== current;
       tab.setAttribute('aria-selected', String(tab === current));
       tab.tabIndex = tab === current ? 0 : -1;
     }
-    if (moveFocus) current.focus();
-    if (showMap) scheduleWires();
+    if (!panel.hidden) scheduleWires();
   }
 
   function activateTab(tab) {
-    const hash = tab === tabs[1] ? '#pipeline-map' : '#case-journey';
+    const hash = hashes[tabs.indexOf(tab)];
     if (location.hash !== hash) location.hash = hash;
     showView();
   }
@@ -222,8 +219,11 @@
     tab.addEventListener('keydown', event => {
       let next;
       if (event.key === 'Home') next = tabs[0];
-      else if (event.key === 'End') next = tabs[1];
-      else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') next = tabs.find(item => item !== tab);
+      else if (event.key === 'End') next = tabs[tabs.length - 1];
+      else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        const delta = event.key === 'ArrowLeft' ? -1 : 1;
+        next = tabs[(tabs.indexOf(tab) + delta + tabs.length) % tabs.length];
+      }
       else return;
       event.preventDefault();
       next.focus();

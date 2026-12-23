@@ -27,7 +27,7 @@
 <main>
   <header>
     <h1>Finding candidate engagements</h1>
-    <p>One supplier can deliver several services. Finding uses the supplier name on an incident to retrieve engagement records for the next stage to assess.</p>
+    <p>One supplier can deliver several services. This walkthrough shows how offline Finding uses the supplier name on an incident to retrieve engagement records for Linking.</p>
   </header>
   <ol>
     <li>
@@ -42,15 +42,15 @@
       <p class="example"><code>The Azure-Solutions (Ltd.)</code> → <code>the azure solutions ltd</code> → <strong>azure</strong></p>
     </li>
     <li>
-      <h2>Apply a whole-name YAML alias</h2>
-      <p>Finding reads <code>config/supplier_aliases.yml</code> with PyYAML. When the entire cleaned name matches an entry, it uses the replacement as the search name. This lets supplier exceptions be maintained in one file.</p>
-      <p class="example">YAML entry &nbsp; <code>azure: Microsoft</code><br>Search name &nbsp; <strong>microsoft</strong></p>
+      <h2>Use the cleaned name for the search</h2>
+      <p>Finding saves the cleaned name in <code>standardised_supplier_name</code> and removes spaces for comparison. The original supplier name stays in the candidate CSV.</p>
+      <p class="example">For <code>Azure</code>, the offline query is <strong>azure</strong>. A record containing only <code>Microsoft</code> will be missed. With <code>--llm</code>, the model can suggest additional names based on the incident.</p>
     </li>
     <li>
-      <h2>Compare the configured engagement fields</h2>
-      <p>Read <code>ENG_ALL.csv</code>. Clean each available field listed in <code>engagement.search_columns_eng</code> and compare it with the incident search name. Each matching field supplies its strongest result to deduplication.</p>
-      <p class="example"><code>microsoft</code> against <code>Microsoft</code> → <strong>EXACT</strong><br>Against <code>Microsoft UK Ltd</code> → <strong>SUBSTRING</strong></p>
-      <p>For a search name of one to four characters after alias replacement and space removal, a substring must match a whole word. For example, <code>ICE</code> matches <code>ICE Data Services</code> and skips <code>Office Supplies</code>.</p>
+      <h2>Compare the normalised supplier name</h2>
+      <p>In <code>ENG_ALL.csv</code>, Finding searches only <code>THIRD_PARTY_NORMALISED_NAME</code>. It cleans that value and compares it with the incident search name. A blank value skips the engagement.</p>
+      <p class="example"><code>azure</code> against <code>Azure</code> → <strong>EXACT</strong><br>Against <code>Microsoft Azure</code> → <strong>SUBSTRING</strong></p>
+      <p>For a search name of one to four characters after cleaning and space removal, a substring must match a whole word. For example, <code>ICE</code> matches <code>ICE Data Services</code> and skips <code>Office Supplies</code>.</p>
     </li>
     <li>
       <h2>Recover spelling errors with fuzzy matching</h2>

@@ -43,7 +43,7 @@ This example shows the first three columns of the `engagements` table for one in
 | Empty rows | A physical blank line or a full-width row of empty cells keeps its position in the output and receives no assessment. |
 | Header-only candidate file | Produces a header-only CSV and makes zero model requests when the required headers are present. |
 
-Header names and identifiers are used as recorded. If Finding uses a custom status header, pass its name as `finding_status_column` to `linking.main()`. The linking reader performs no supplier-name cleaning or alias replacement. The field names below are case-sensitive. [Input reader and checks](../read_cases.py)
+Header names and identifiers are used as recorded. If Finding uses a custom status header, pass its name as `finding_status_column` to `linking.main()`. The field names below are case-sensitive. [Input reader and checks](../read_cases.py)
 
 When a supplier header collides with an incident header or a Finding detail column, Finding prefixes the supplier header with `ENG.`. For every selected engagement field, Linking first checks for `ENG.<field>` and uses that header when present. Otherwise it uses the unprefixed field. The model receives the canonical name, such as `ENGAGEMENT_NAME`, even when the candidate file column is `ENG.ENGAGEMENT_NAME`. [Finding output headers](../../finding/save_csv.py) · [Engagement column selection](../read_cases.py)
 
@@ -146,7 +146,7 @@ These 76 definitions reproduce the selected entries in the incident YAML. The wo
 | `problem_task_work_notes_list` | A collection of work notes associated with the problem task, preserved in its source text format. |
 | `euc_load_date` | The data-load date or timestamp recorded in the source extract; it does not by itself date the incident, causal findings, or restoration. |
 | `classified_supplier_name` | Accountable supplier name exactly as recorded, without shortening, expansion, or normalization; Unknown if unresolved; null for other classes. |
-| `standardised_supplier_name` | Supplier name used by Finding after cleaning and applying the configured whole-name alias. |
+| `standardised_supplier_name` | Cleaned form of the original incident supplier name used by Finding. |
 
 ## Engagement fields
 

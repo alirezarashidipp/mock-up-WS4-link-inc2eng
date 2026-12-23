@@ -1,24 +1,48 @@
 # Finding evaluation
 
-Use this offline check to see whether the current Finding rules retrieve each supplier name you expect. It reads [golden_source.csv](golden_source.csv) and `data/input/ENG_ALL.csv`. It requires no incident file, candidate file or model connection.
+Choose the question you want to answer. Each evaluation uses its own reviewed positives. Run the commands below from the project root with the [project dependencies](../README.md#run-the-finder) installed.
 
-## Run
+| Command | Measures | Reports under `finding_eval/results/` |
+| --- | --- | --- |
+| `python finding_eval/evaluate.py --example` | Synthetic before and after comparison, no credentials required | `example/` |
+| `python finding_eval/evaluate.py --review data/output/engagement_candidates_review.csv` | Replay a saved Finding run without contacting a model | `replay/` |
+| `python finding_eval/evaluate.py --llm` | Live assisted search and filtering for the reviewed incidents | `assisted/` |
+| `python finding_eval/evaluate.py` | Offline supplier name recall at the 140-candidate limit | Current folder |
+
+## Engagement recall before and after filtering
+
+For live runs or replay, fill [golden_engagements.csv](golden_engagements.csv) with one independently confirmed pair per row. The headers must be `incident_id,engagement_id`. An incident can have several correct engagements. Keep leading zeros. Duplicate or blank pairs are rejected. Pass `--gold path/to/pairs.csv` to select another set. Do not derive the expected pairs from the run being evaluated.
+
+**Live evaluation** uses the same [Finding implementation and settings](../app/finding/docs/README.md#llm-assisted-finding) as `finding.py --llm`. It reads `data/input/CLASSIFIED_INCIDENTS.csv` and `data/input/ENG_ALL.csv`. Every reviewed incident must be present and eligible. Only those incidents are sent for assisted search. The model receives the configured incident and supplier fields and never sees the gold list. Provider charges can apply. The evaluator writes its own `review.csv`, leaves production outputs untouched and does not run Linking.
+
+**Replay** reads the specified review CSV and the gold list only. Supply a complete review from a single run. Each reviewed incident must have candidate rows with distinct IDs and `KEPT` or `EXCLUDED`, or one `NO_MATCH` or `INVALID_NAME` row. Other incidents are ignored. Both modes use the same calculations.
+
+- **summary.csv** reports one row per incident plus pooled totals. Before recall divides the number of expected pairs in the shortlist of up to 250 by the number of expected pairs. After recall uses the same denominator and counts only retained pairs. The reduction divides removed candidates by all candidates before filtering, or shows `N/A` when there were none. `correct_removed` counts expected pairs lost specifically during filtering.
+- **details.csv** preserves the reviewed pair order. `FOUND` followed by `MISSED` with decision `EXCLUDED` identifies a correct engagement removed by the filter. Two `MISSED` values mean the pair was absent from the initial shortlist. Other candidates affect volume only. These positive lists cannot measure precision.
+
+### Worked example
+
+The [sample gold](example/gold.csv) lists four correct pairs. The [sample review](example/review.csv) has five candidates. Three survive, a 40% reduction. Recall falls from 3/4 (75%) to 2/4 (50%). The filter removed `I01/E03`. Search had already missed `I03/E09`. The figures illustrate how to read the reports and do not measure provider quality.
+
+## Offline supplier name recall
+
+The default search reads [golden_source.csv](golden_source.csv) and `data/input/ENG_ALL.csv`. It requires no incident file, candidate file or model connection.
 
 1. Install the [project dependencies](../README.md#run-the-finder) and supply `ENG_ALL.csv` in the [Finding input format](../app/finding/docs/README.md#input-files-and-formats).
 2. Enter one required name per row in the UTF-8 golden CSV. Keep the two headers in the supplied order. Use a name as recorded in a configured engagement search field. The following rows are illustrative.
 
    ```csv
    input,must_be_found
-   AWS,Amazon
-   AWS,Amazon USA
-   GCP,Google LLC
+   Amazon,Amazon
+   Amazon,Amazon USA
+   Google,Google LLC
    ```
 
 3. From the project root, run `python finding_eval/evaluate.py`. On Windows you can use `.\.venv\Scripts\python.exe finding_eval/evaluate.py`.
 
-Each distinct input becomes one supplier incident for the search. The script trims the input and keeps its spelling. Empty values, duplicate expectations and an empty reference list stop the run. It uses the current selection, name cleaning, incident aliases, search fields, matching rules, deduplication and candidate limit. It leaves `data/output/` untouched.
+Each distinct input becomes one supplier incident for the search. The script trims the input and keeps its spelling. Empty values, duplicate expectations and an empty reference list stop the run. It uses the current selection, name cleaning, search fields, matching rules, deduplication and candidate limit. It leaves `data/output/` untouched.
 
-## Read the reports
+### Read the name reports
 
 Each successful run replaces two CSVs in `finding_eval/results/`.
 
@@ -29,4 +53,4 @@ Each successful run replaces two CSVs in `finding_eval/results/`.
 
 The score measures coverage of the listed names. A supplier name can occur on many engagements, so 100% name recall alone cannot establish that a smaller candidate limit would retain every required engagement ID.
 
-Run the synthetic checks with `python -m unittest discover -s tests -p "test_finding_eval.py"`.
+Run the synthetic checks with `python -m unittest discover -s tests -p "test_finding_eval*.py"`.
