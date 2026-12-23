@@ -18,7 +18,7 @@ Fill the relevant two-column reference file with reviewed positives. After insta
 | Guide | Golden source | Command | What counts as found |
 | --- | --- | --- | --- |
 | [Finding evaluation](finding_eval/README.md) | [input, must_be_found](finding_eval/golden_source.csv) | `python finding_eval/evaluate.py` | The retained candidates include the required original supplier name. Runs offline using `ENG_ALL.csv`. |
-| [Assisted Finding evaluation](finding_eval/README.md#engagement-recall-before-and-after-filtering) | [incident_id, engagement_id](finding_eval/golden_engagements.csv) | `python finding_eval/evaluate.py --llm` | The reviewed engagement appears in the shortlist and survives filtering. Live model calls apply. |
+| [Assisted Finding evaluation](finding_eval/README.md#engagement-recall-before-and-after-filtering) | [incident_id, engagement_id](finding_eval/golden_engagements.csv) | `python finding_eval/evaluate.py --llm` | Finding retrieves the reviewed engagement and the supplier filter keeps it. Live model calls apply. |
 | [Linking evaluation](linking_eval/README.md) | [incident_id, engagement_id](linking_eval/golden_source.csv) | `python linking_eval/evaluate.py` | The configured model returns `LINKED` for a reviewed pair from `CLASSIFIED_INCIDENTS.csv` and `ENG_ALL.csv`. This makes live provider requests. |
 
 Reports contain `summary.csv` and `details.csv` under each evaluator's `results/`. Assisted Finding writes to `results/assisted/` and reports recall before and after filtering, candidate reduction and correct pairs removed. Try `python finding_eval/evaluate.py --example` for a synthetic report or `python finding_eval/evaluate.py --review data/output/engagement_candidates_review.csv` to score a saved review. Neither command calls the provider. Recall measures coverage of listed expectations. Positive examples alone cannot measure precision.
@@ -43,7 +43,7 @@ For subsequent offline runs, use the last command. The default search keeps up t
 
 For [LLM-assisted Finding](app/finding/docs/README.md#llm-assisted-finding), configure Linking's [OpenAI or Azure OpenAI settings](.env.example) in the project-root `.env`, then run `python finding.py --llm`. Live requests can incur charges. Both requests use the same incident fields — `classified_supplier_name`, `incident_description`, `supplier_product_or_service` and `problem_root_cause`. The second request adds only the numbered groups of supplier names found in the register.
 
-With `--llm`, Finding searches the cleaned original name and up to five distinct suggestions from the model. The model checks supplier names from up to 250 candidate engagements and returns one decision per distinct group in input order. A `1` keeps the group, including uncertain matches. A `0` removes a clearly different supplier. Inspect `data/output/engagement_candidates_review.csv` for the searches and each candidate's filtering decision.
+With `--llm`, Finding searches the cleaned original name and up to five distinct suggestions from the model. Finding groups all matching engagement IDs by supplier name without a candidate limit. The model returns one decision per group in input order. A `1` keeps the group, including uncertain matches. A `0` removes a clearly different supplier. Inspect `data/output/engagement_candidates_review.csv` for the searches and each candidate's filtering decision.
 
 To search for one supplier in the browser, run `.\.venv\Scripts\python.exe open_finding.py` from the project root. The [Finding playground](finding_playground/README.md) offers offline and live assisted searches. **Try BT example** runs a simulated case locally and shows both model requests, the 250 matches and the 70 retained engagements. Results stay in memory. Press Ctrl+C in that terminal to stop the local server.
 
@@ -57,11 +57,11 @@ Filter `finding_status` in the candidate CSV to see the outcome for each selecte
 
 | `finding_status` | Rows in `engagement_candidates.csv` |
 | --- | --- |
-| `MATCHED` | Up to 140 unique engagement IDs per incident offline, or up to 250 with `--llm`, with original values from both sources. |
+| `MATCHED` | Offline Finding keeps up to 140 unique engagement IDs per incident. With `--llm`, it keeps every distinct match that passes the supplier filter. Both modes preserve original source values. |
 | `NO_MATCH` | One row for an incident with a usable search name and no remaining candidates, including when the filter excludes every group. The original incident and its search name are retained. |
 | `INVALID_NAME` | One row when the selected incident has an empty search name after cleaning. The original incident is retained. |
 
-For both incident-only statuses, the engagement fields and match details are empty except for the search name when available. Finding keeps the strongest match per engagement ID. It ranks `EXACT` first, then `SUBSTRING`, then `FUZZY` by descending recorded similarity. The assisted search ranks matches from the original name and all suggestions together, keeping up to 250 distinct engagements before filtering. [Candidate deduplication rules](app/finding/docs/README.md#candidate-deduplication)
+For both incident-only statuses, the engagement fields and match details are empty except for the search name when available. Finding keeps the strongest match per engagement ID. It ranks `EXACT` first, then `SUBSTRING`, then `FUZZY` by descending recorded similarity. The assisted search ranks matches from the original name and all suggestions together, then applies the supplier filter to every distinct engagement. [Candidate deduplication rules](app/finding/docs/README.md#candidate-deduplication)
 
 - `standardised_supplier_name` holds the cleaned incident supplier name. Model suggestions never replace this value.
 - `matched_supplier_column` identifies the field that produced the retained match. When fields in the same row tie on method, the first in YAML order wins.

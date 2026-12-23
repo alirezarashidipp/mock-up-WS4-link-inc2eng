@@ -30,7 +30,7 @@ Search each available, nonempty cleaned `search_columns_eng` field in YAML order
 
 - [`python finding.py --llm`](README.md#llm-assisted-finding) searches the cleaned original name and up to five distinct alternatives suggested for the same supplier.
 - Use the same four incident fields for both requests — `classified_supplier_name`, `incident_description`, `supplier_product_or_service` and `problem_root_cause`. The filter checks supplier identity independently of the suggested search terms. A service difference alone cannot rule out a supplier.
-- Rank all queries together by match strength. Keep up to 250 distinct IDs before filtering, with ties in first-match order.
+- Rank all queries together by match strength. Pass every distinct matching engagement ID to filtering, with ties in first-match order.
 - Send the available configured supplier name fields once per distinct combination of source names. Require one integer per group in the `keep` list, in input order. Use `1` to retain a group, including uncertain matches, and `0` to remove a clearly different supplier.
 - Filtering can remove any group, including offline matches. If no groups remain, write one `NO_MATCH` row for the incident.
 

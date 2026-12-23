@@ -80,18 +80,18 @@
             </details>
           </div>
           <div id="ranking-body" hidden>
-            <p class="mode-note"><b>Assisted Finding</b> ranks the cleaned original and up to five suggestions together. No IDs are reserved. The top <b>250</b> go to the supplier filter. <b>Offline Finding</b> sends up to <b>140</b> directly to Linking.</p>
+            <p class="mode-note"><b>Assisted Finding</b> ranks matches from the cleaned original and up to five suggestions together. The supplier filter covers every distinct matching engagement ID. <b>Offline Finding</b> keeps up to <b>140</b> IDs per incident.</p>
             <table class="records prep-table rank-table">
               <caption>Example if both searches find the same 280 distinct IDs for one incident</caption>
-              <thead><tr><th scope="col">Match</th><th scope="col">IDs</th><th scope="col">Assisted</th><th scope="col">Offline</th></tr></thead>
+              <thead><tr><th scope="col">Match</th><th scope="col">IDs</th><th scope="col">Assisted before filtering</th><th scope="col">Offline</th></tr></thead>
               <tbody>
                 <tr><th scope="row">EXACT</th><td>100</td><td>100</td><td>100</td></tr>
                 <tr><th scope="row">SUBSTRING</th><td>90</td><td>90</td><td>40</td></tr>
-                <tr><th scope="row">FUZZY</th><td>90</td><td>60</td><td>0</td></tr>
+                <tr><th scope="row">FUZZY</th><td>90</td><td>90</td><td>0</td></tr>
               </tbody>
-              <tfoot><tr><th scope="row">Total</th><td>280</td><td>250</td><td>140</td></tr></tfoot>
+              <tfoot><tr><th scope="row">Total</th><td>280</td><td>280</td><td>140</td></tr></tfoot>
             </table>
-            <p class="guide-summary">Tied IDs keep their first-match order. In this example, the 60 highest fuzzy scores reach the assisted filter.</p>
+            <p class="guide-summary">Tied IDs keep their first-match order. In this example, all 90 fuzzy matches reach the assisted filter.</p>
           </div>
           <div id="filter-body" hidden>
             <div class="call-layout">

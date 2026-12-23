@@ -17,8 +17,8 @@ For live runs or replay, fill [golden_engagements.csv](golden_engagements.csv) w
 
 **Replay** reads the specified review CSV and the gold list only. Supply a complete review from a single run. Each reviewed incident must have candidate rows with distinct IDs and `KEPT` or `EXCLUDED`, or one `NO_MATCH` or `INVALID_NAME` row. Other incidents are ignored. Both modes use the same calculations.
 
-- **summary.csv** reports one row per incident plus pooled totals. Before recall divides the number of expected pairs in the shortlist of up to 250 by the number of expected pairs. After recall uses the same denominator and counts only retained pairs. The reduction divides removed candidates by all candidates before filtering, or shows `N/A` when there were none. `correct_removed` counts expected pairs lost specifically during filtering.
-- **details.csv** preserves the reviewed pair order. `FOUND` followed by `MISSED` with decision `EXCLUDED` identifies a correct engagement removed by the filter. Two `MISSED` values mean the pair was absent from the initial shortlist. Other candidates affect volume only. These positive lists cannot measure precision.
+- **summary.csv** reports one row per incident plus pooled totals. Recall before filtering measures the share of expected pairs that Finding retrieved. Assisted Finding includes all distinct matches. Recall after filtering uses the same denominator and counts only retained pairs. The reduction divides removed candidates by all candidates before filtering, or shows `N/A` when there were none. `correct_removed` counts expected pairs lost specifically during filtering.
+- **details.csv** preserves the reviewed pair order. `FOUND` followed by `MISSED` with decision `EXCLUDED` identifies a correct engagement removed by the filter. Two `MISSED` values mean the pair was absent from the candidates before filtering. Other candidates affect volume only. These positive lists cannot measure precision.
 
 ### Worked example
 

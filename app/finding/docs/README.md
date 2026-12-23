@@ -1,6 +1,6 @@
 # Finding candidate engagements
 
-Finding retrieves candidate engagements by supplier name. The default search runs offline and keeps up to 140 distinct engagements per incident. [LLM-assisted Finding](#llm-assisted-finding) expands the search and screens up to 250 engagements for supplier identity. Linking separately checks which engagements cover the service involved in the incident. [Project guide](../../../README.md) · [Linking guide](../../linking/docs/README.md)
+Finding retrieves candidate engagements by supplier name. The default search runs offline and keeps up to 140 distinct engagements per incident. [LLM-assisted Finding](#llm-assisted-finding) expands the search and checks supplier identity for every matching engagement. Linking separately checks which engagements cover the service involved in the incident. [Project guide](../../../README.md) · [Linking guide](../../linking/docs/README.md)
 
 ## Run and data flow
 
@@ -39,12 +39,12 @@ Set up the same [OpenAI or Azure OpenAI settings](../../../.env.example) as Link
 This mode makes live requests using the [Finding prompts](../prompt.yml) and can incur charges. Both requests use the same four incident fields — `classified_supplier_name`, `incident_description`, `supplier_product_or_service` and `problem_root_cause`. Missing optional columns are sent as `null`. Skipped incidents, invalid names and an empty engagement register require no model call.
 
 1. **Expand the name.** The first request asks for up to five other names for the same supplier. Finding cleans the suggestions, skips empty values and `Unknown`, and removes duplicates after stripping spaces. It always searches the cleaned original. For example, `B.T.` gives `bt`. If the model suggests `British Telecom`, Finding also searches `british telecom`.
-2. **Match locally.** Finding ranks matches from the original name and all suggestions together. It keeps the strongest match per engagement ID and selects up to 250 IDs by match strength. Ties follow first-match order. For example, 250 exact matches from a suggested name can fill all places ahead of a substring match from the original name.
+2. **Match locally.** Finding ranks matches from the original name and all suggestions together. It keeps the strongest match per engagement ID and passes every distinct match to supplier filtering. Match strength determines order, with ties in first-match order.
 3. **Check supplier identity.** If there are candidates, Finding groups them by the combination of available `search_columns_eng` values, ignoring case and whitespace differences. The second request adds only a local `supplier_number` and the first spelling of each group's name fields to the incident context. The model checks each group independently, without seeing the first request's list of suggestions. The service and root cause help identify the supplier. Linking checks whether each engagement covers the affected service.
 
 The filter returns one integer per group in input order. A `1` keeps a plausible or uncertain match. A `0` removes a clearly different supplier. For example, `{"keep":[1,1,0,1,0]}` keeps groups 1, 2 and 4 and removes every engagement in groups 3 and 5.
 
-There is no target count after filtering. If 40 engagements share the same normalised supplier name, one decision keeps or removes all 40. If no candidates survive, Finding writes a single `NO_MATCH` row. A failed model request, a value other than the integers `0` and `1`, or a different number of decisions and groups stops the run before Finding replaces the outputs.
+Assisted Finding has no candidate limit before or after filtering. It sends all distinct supplier groups for one incident in a single request. A large number of groups can exceed the model’s request or response limits. If 40 engagements share the same normalised supplier name, one decision keeps or removes all 40. If no candidates survive, Finding writes a single `NO_MATCH` row. A failed model request, a value other than the integers `0` and `1`, or a different number of decisions and groups stops the run before Finding replaces the outputs.
 
 ### Review the results
 
@@ -199,7 +199,7 @@ With `--llm`, Finding processes duplicate incidents once and prefers a usable na
 | `BT` versus `btartbox` | The two-character query `bt` requires a whole word, so this pair produces zero matches. |
 | `ICE` versus `ICE Data Services`, or `INE` versus `UK-INE` | Each query is a complete word after cleaning. Both pairs produce `SUBSTRING`. |
 | `ICE` versus `Office Supplies`, `INE` versus `Online`, or `XY` versus `XYartbox` | Each query occurs inside a longer word. These pairs produce zero matches. |
-| Several services from one supplier | Offline Finding keeps up to 140 IDs. Assisted Finding screens up to 250 IDs for supplier identity. Linking checks service scope. |
+| Several services from one supplier | Offline Finding keeps up to 140 IDs. Assisted Finding checks supplier identity for all matching IDs. Linking checks service scope. |
 | An abbreviation such as `BT` | Both modes search the cleaned abbreviation. Assisted Finding can also search suggested expansions. |
 
 Removing common words can make different supplier names equal. For example, `Acme Holdings` and `Acme Solutions` both reduce to `acme`. Supplier status, geography, description and service category are carried forward. Retrieval uses the configured search fields.
@@ -225,7 +225,7 @@ The implementation loads tables and candidates into memory and scans all inciden
 | [clean_incidents.py](../clean_incidents.py) | Apply the shared cleaner to each incident's classified supplier name |
 | [clean_suppliers.py](../clean_suppliers.py) | Reference comparison values |
 | [match_rows.py](../match_rows.py) | Compare supplier fields and yield matches in source order |
-| [deduplicate_candidates.py](../deduplicate_candidates.py) | Keep the strongest row per ID and apply candidate limits |
+| [deduplicate_candidates.py](../deduplicate_candidates.py) | Keep the strongest row per ID and limit offline results to 140 per incident |
 | [assisted.py](../assisted.py) | Run the expanded search and collect candidate and review rows per incident |
 | [supplier_llm.py](../supplier_llm.py) | Request alternative names, group supplier names and validate filtering decisions |
 | [prompt.yml](../prompt.yml) | Define the name expansion and supplier filtering instructions |

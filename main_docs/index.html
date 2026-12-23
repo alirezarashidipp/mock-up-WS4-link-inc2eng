@@ -63,12 +63,12 @@
         </section>
         <section class="bt-step" id="search-step" hidden>
           <p class="eyebrow">Finding · Local search</p>
-          <h2>Three names, one shortlist</h2>
+          <h2>Three names, one set of matches</h2>
           <p>Compare each cleaned query with the cleaned value of <code>THIRD_PARTY_NORMALISED_NAME</code> in <code>ENG_ALL.csv</code>. Finding searches only this column.</p>
           <div class="bt-queries"><code>bt</code><code>british telecom</code><code>british telecommunications</code></div>
           <div class="bt-match-counts"><div><b>55</b> Exact</div><div><b>195</b> Substring</div><div><b>0</b> Fuzzy</div></div>
           <p>Keep the strongest match per engagement ID. Rank all queries together by the three methods above. Higher fuzzy scores win. Ties keep first-match order.</p>
-          <p>Assisted Finding selects up to <b>250</b> IDs before filtering. The separate offline command searches the cleaned name alone and keeps up to <b>140</b>.</p>
+          <p>Assisted Finding filters all matching IDs, <b>250</b> in this example. Offline Finding searches the cleaned name alone and keeps up to <b>140</b>.</p>
           <a href="finding-rules.html#ranking">Explore the selection rules →</a>
         </section>
         <section class="bt-step" id="filter-step">
@@ -83,7 +83,7 @@
           </div>
           <div class="bt-response"><code id="keep-answer"></code><button type="button" id="flow-reset">Reset example</button></div>
           <details><summary>Inspect the second request</summary>
-            <p>The model receives the same four incident fields as in the first request, plus each distinct normalised name from the shortlist. It checks each numbered group independently, without seeing the list of suggested names.</p>
+            <p>The model receives the same four incident fields as in the first request, plus each distinct normalised name across all matched engagements. It checks each numbered group independently, without seeing the list of suggested names.</p>
             <p>The service and root cause help identify the supplier. Linking checks which engagements cover the incident. The filter must return one integer per group in order. An invalid reply stops the run.</p>
             <pre id="filter-request"></pre>
           </details>
@@ -112,7 +112,7 @@
           <p id="call-counts"></p>
           <p id="impact-note"></p>
           <details><summary>How recall is calculated</summary>
-            <p>This illustration assumes five independently reviewed correct IDs in the initial shortlist. Recall counts how many survive out of those five. Linking outcomes are simulated separately.</p>
+            <p>This illustration assumes five independently reviewed correct IDs among the initial matches. Recall counts how many survive out of those five. Linking outcomes are simulated separately.</p>
             <p id="flow-ids"></p>
           </details>
         </aside>
@@ -258,7 +258,7 @@ python linking.py</pre>
       <tr><th scope="row">SUBSTRING</th><td>5+</td><td>Anywhere, ignoring spaces</td><td>Cisco → Fran<mark>cisco</mark></td></tr>
       <tr><th scope="row">FUZZY</th><td>5+</td><td>Levenshtein ≥ 50% on one or more adjacent words</td><td>Cisco → misco (80%)</td></tr>
     </tbody></table>
-    <p class="note footnote">Each engagement ID contributes its strongest match. Rank EXACT first, then SUBSTRING and then FUZZY by descending score. Equally ranked IDs keep their first-match order. Offline Finding keeps up to 140 IDs. Assisted Finding selects up to 250 across all queries before the supplier filter.</p>
+    <p class="note footnote">Each engagement ID contributes its strongest match. Rank EXACT first, then SUBSTRING and then FUZZY by descending score. Equally ranked IDs keep their first-match order. Offline Finding keeps up to 140 IDs. Assisted Finding applies the supplier filter to all matching IDs across all queries.</p>
     <p class="finding-guide-access"><a href="finding-rules.html#ranking">Explore candidate ranking →</a></p>
   </dialog>
 </body>

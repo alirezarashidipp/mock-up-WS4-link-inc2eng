@@ -2,7 +2,6 @@ from operator import itemgetter
 
 
 MAX_CANDIDATES_PER_INCIDENT = 140
-MAX_CANDIDATES_BEFORE_FILTER = 250
 ROW_PRIORITY = {"EXACT": 0, "SUBSTRING": 1, "FUZZY": 2, "NO_MATCH": 3, "INVALID_NAME": 4}
 
 
@@ -37,7 +36,7 @@ def deduplicate_candidates(matches):
 
 
 def shortlist_candidates(matches):
-    """Keep the strongest match per engagement and rank all search names together."""
+    """Return every distinct assisted match in rank order for supplier filtering."""
     candidates = {}
     for key, supplier, column, query, method, score in matches:
         rank = match_rank(method, score)
@@ -45,4 +44,4 @@ def shortlist_candidates(matches):
             candidates[key] = (rank, (supplier, column, query, method, score))
 
     ranked = sorted(candidates.values(), key=itemgetter(0))
-    return [candidate for _, candidate in ranked[:MAX_CANDIDATES_BEFORE_FILTER]]
+    return [candidate for _, candidate in ranked]
