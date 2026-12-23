@@ -149,7 +149,8 @@ class PlaygroundSearchTests(TestCase):
         self.assertEqual(filtering["input"]["incident"], expansion["input"]["incident"])
         self.assertEqual(len(filtering["input"]["suppliers"]), 5)
         decisions = [row["filter_decision"] for row in result["review"]]
-        self.assertEqual(decisions.count("EXCLUDED"), 180)
+        self.assertEqual(len(decisions), 140)
+        self.assertEqual(decisions.count("EXCLUDED"), 70)
         self.assertEqual(decisions.count("KEPT"), 70)
         self.assertEqual(result["match_count"], 70)
         self.connect.assert_not_called()

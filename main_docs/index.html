@@ -4,17 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#171c21">
-  <link rel="icon" href="router.svg" type="image/svg+xml">
+  <link rel="icon" href="assets/router.svg" type="image/svg+xml">
   <title>Hybrid Entity Resolution &amp; Evidence-Based Semantic Linking Pipeline</title>
-  <link rel="stylesheet" href="journey.css">
-  <link rel="stylesheet" href="evidence.css">
-  <link rel="stylesheet" href="pipeline-map.css">
-  <link rel="stylesheet" href="assisted.css">
-  <script src="register.js" defer></script>
-  <script src="evidence.js" defer></script>
-  <script src="journey.js" defer></script>
-  <script src="pipeline-map.js" defer></script>
-  <script src="assisted.js" defer></script>
+  <link rel="stylesheet" href="assets/journey.css">
+  <link rel="stylesheet" href="assets/evidence.css">
+  <link rel="stylesheet" href="assets/pipeline-map.css">
+  <link rel="stylesheet" href="assets/assisted.css">
+  <script src="assets/register.js" defer></script>
+  <script src="assets/evidence.js" defer></script>
+  <script src="assets/journey.js" defer></script>
+  <script src="assets/pipeline-map.js" defer></script>
+  <script src="assets/assisted.js" defer></script>
 </head>
 <body>
   <header class="mast">
@@ -29,6 +29,7 @@
         <button type="button" id="assisted-tab" role="tab" aria-selected="true" aria-controls="assisted-panel">Assisted pipeline</button>
         <button type="button" id="journey-tab" role="tab" aria-selected="false" aria-controls="journey-panel" tabindex="-1">Cisco journey</button>
         <button type="button" id="map-tab" role="tab" aria-selected="false" aria-controls="map-panel" tabindex="-1">Cisco map</button>
+        <button type="button" id="run-tab" role="tab" aria-selected="false" aria-controls="run-panel" tabindex="-1">Run &amp; resume</button>
       </div>
       <a class="map-popout" href="index.html#pipeline-map" target="_blank" rel="noopener">Open map in new tab <span aria-hidden="true">↗</span></a>
     </div>
@@ -39,14 +40,14 @@
           <h1>Which contracts cover the <em>BT</em> outage?</h1>
           <p class="bt-lede">A fibre cut took a London office offline. Follow the supplier name from the incident record to the ranked engagements.</p>
         </div>
-        <div class="bt-count"><strong id="flow-count">70</strong><span>of 250 reach Linking</span>
+        <div class="bt-count"><strong id="flow-count">70</strong><span>of 140 reach Linking</span>
           <div id="flow-dots" aria-hidden="true"></div>
-          <p id="flow-reduced">180 excluded · 72% reduction</p>
+          <p id="flow-reduced">70 excluded · 50% reduction</p>
         </div>
       </header>
       <nav class="flow-route" id="flow-nav" aria-label="Assisted pipeline steps">
         <button type="button" aria-controls="expand-step"><small>01 &nbsp; LLM 1</small>Expand names<span>BT + 2 suggestions</span></button>
-        <button type="button" aria-controls="search-step"><small>02 &nbsp; Python</small>Find matches<span>250 unique IDs</span></button>
+        <button type="button" aria-controls="search-step"><small>02 &nbsp; Python</small>Find matches<span>140 unique IDs</span></button>
         <button type="button" aria-controls="filter-step" aria-current="step"><small>03 &nbsp; LLM 2</small>Filter suppliers<span id="flow-groups">3 of 5 groups kept</span></button>
         <button type="button" aria-controls="link-step"><small>04 &nbsp; Linking</small>Check service fit<span id="flow-batches">4 model calls</span></button>
         <button type="button" aria-controls="rank-step"><small>05 &nbsp; Ranking</small>Rank links<span id="flow-rank">Top 3 of 5 linked</span></button>
@@ -59,16 +60,16 @@
           <dl class="bt-fields" id="flow-fields"></dl>
           <p class="bt-caption">Simulated reply</p>
           <pre id="expansion-answer"></pre>
-          <p>The original stays in the search. Finding cleans and deduplicates up to five useful alternatives. With no suggestions it searches the cleaned original alone.</p>
+          <p>Finding saves the raw suggestions and cleaned search list in <code>supplier_name_expansion.csv</code>. The cleaned original always stays in the search.</p>
         </section>
         <section class="bt-step" id="search-step" hidden>
           <p class="eyebrow">Finding · Local search</p>
           <h2>Three names, one set of matches</h2>
           <p>Compare each cleaned query with the cleaned value of <code>THIRD_PARTY_NORMALISED_NAME</code> in <code>ENG_ALL.csv</code>. Finding searches only this column.</p>
           <div class="bt-queries"><code>bt</code><code>british telecom</code><code>british telecommunications</code></div>
-          <div class="bt-match-counts"><div><b>55</b> Exact</div><div><b>195</b> Substring</div><div><b>0</b> Fuzzy</div></div>
+          <div class="bt-match-counts"><div><b>55</b> Exact</div><div><b>85</b> Substring</div><div><b>0</b> Fuzzy</div></div>
           <p>Keep the strongest match per engagement ID. Rank all queries together by the three methods above. Higher fuzzy scores win. Ties keep first-match order.</p>
-          <p>Assisted Finding filters all matching IDs, <b>250</b> in this example. Offline Finding searches the cleaned name alone and keeps up to <b>140</b>.</p>
+          <p>Both modes select up to <b>140</b> distinct IDs per incident. Assisted Finding groups the names and saves the shortlist with <code>PENDING</code> decisions before call 2.</p>
           <a href="finding-rules.html#ranking">Explore the selection rules →</a>
         </section>
         <section class="bt-step" id="filter-step">
@@ -83,15 +84,15 @@
           </div>
           <div class="bt-response"><code id="keep-answer"></code><button type="button" id="flow-reset">Reset example</button></div>
           <details><summary>Inspect the second request</summary>
-            <p>The model receives the same four incident fields as in the first request, plus each distinct normalised name across all matched engagements. It checks each numbered group independently, without seeing the list of suggested names.</p>
-            <p>The service and root cause help identify the supplier. Linking checks which engagements cover the incident. The filter must return one integer per group in order. An invalid reply stops the run.</p>
+            <p>The model receives the same four incident fields as in the first request, plus each distinct normalised name from the selected IDs. It checks each numbered group independently, without seeing the list of suggested names.</p>
+            <p>Each engagement carries a local <code>supplier_number</code>. Python applies the group’s decision to every matching row, changing <code>PENDING</code> to <code>KEPT</code> or <code>EXCLUDED</code>. Excluded IDs leave the list without replacement.</p>
             <pre id="filter-request"></pre>
           </details>
         </section>
         <section class="bt-step" id="link-step" hidden>
           <p class="eyebrow">Linking · Independent assessments</p>
           <h2 id="batch-heading"></h2>
-          <p>Only retained engagements go to Linking. Each request repeats the incident and sends up to 20 records. The model compares the affected service with each engagement’s scope.</p>
+          <p>Only retained engagements go to Linking. Each request repeats the incident and sends up to 20 records. The model checks whether each engagement covers the supplier activity that caused or contributed to the incident.</p>
           <div id="batch-pills" aria-label="Engagements per request"></div>
           <p id="batch-overview"></p>
           <p>Possible decisions are <code>LINKED</code>, <code>POSSIBLY_LINKED</code>, <code>NOT_LINKED</code> and <code>INSUFFICIENT_EVIDENCE</code>. A supplier-name match alone cannot confirm a service link.</p>
@@ -103,7 +104,7 @@
           <p id="rank-intro"></p>
           <ol id="flow-ranked"></ol>
           <p>With one confirmed link Python assigns Rank 1 locally. For several confirmed links the model ranks up to three. The output keeps every row from the candidate file in source order.</p>
-          <a href="../app/linking/docs/output-columns.html">Explore Linking output columns →</a>
+          <a href="linking/output-columns.html">Explore Linking output columns →</a>
         </section>
         <aside class="bt-impact" aria-labelledby="impact-title">
           <p class="eyebrow">Synthetic comparison</p>
@@ -112,7 +113,7 @@
           <p id="call-counts"></p>
           <p id="impact-note"></p>
           <details><summary>How recall is calculated</summary>
-            <p>This illustration assumes five independently reviewed correct IDs among the initial matches. Recall counts how many survive out of those five. Linking outcomes are simulated separately.</p>
+            <p>This illustration assumes five independently reviewed correct IDs among the 140 selected matches. Recall counts how many survive out of those five. Linking outcomes are simulated separately.</p>
             <p id="flow-ids"></p>
           </details>
         </aside>
@@ -122,25 +123,62 @@
         <span class="bt-note">Illustrative values · No provider calls</span>
         <button id="flow-next" type="button" class="primary">Check service fit →</button>
       </footer>
-      <details class="bt-run">
-        <summary>Run this workflow and evaluate Finding</summary>
-        <p>Run from the project root with dependencies installed. <code>python open_finding.py</code> opens the local Playground. Choose <b>Try BT example</b> to inspect the simulated Finding steps above.</p>
-        <p>For a live run, configure the provider and supply the original CSVs. These commands can incur charges.</p>
-        <pre>python finding.py --llm
-python linking.py</pre>
-        <p>Finding writes <code>engagement_candidates.csv</code> and <code>engagement_candidates_review.csv</code> to <code>data/output/</code>. Linking reads the first file and writes <code>engagement_links.csv</code>.</p>
-        <p>Use <code>python finding_eval/evaluate.py --example</code> for a separate, offline evaluation exercise. To measure a saved run, list positive pairs in <code>finding_eval/golden_engagements.csv</code> and run the command below.</p>
-        <pre>python finding_eval/evaluate.py --review data/output/engagement_candidates_review.csv</pre>
-        <p>Compare recall before and after filtering, reduction and lost positives in <code>finding_eval/results/replay/summary.csv</code>. Check individual lost IDs in <code>details.csv</code>. Run <code>python finding_eval/evaluate.py --llm</code> for a fresh live evaluation.</p>
-      </details>
+      <a class="run-entry" href="#run-guide">Run this workflow, inspect saved files and resume a job →</a>
+    </section>
+    <section id="run-panel" role="tabpanel" aria-labelledby="run-tab" hidden>
+      <header class="run-heading">
+        <h1>Run and resume the pipeline</h1>
+        <p>Activate the Python environment and run these commands from the project root. All output files are in <code>data/output/</code>.</p>
+      </header>
+      <div class="run-layout">
+        <section class="run-commands">
+          <h2>Run Finding</h2>
+          <p>Place <code>CLASSIFIED_INCIDENTS.csv</code> and <code>ENG_ALL.csv</code> in <code>data/input/</code>. Choose one mode.</p>
+          <h3>Offline search</h3>
+          <pre>python finding.py</pre>
+          <h3>Assisted search</h3>
+          <pre>python finding.py --llm</pre>
+          <p>Both modes select up to 140 distinct engagement IDs per incident. Assisted Finding and Linking use the provider in <code>.env</code> and can incur charges.</p>
+          <h2>Run Linking</h2>
+          <p>Wait for Finding to finish. Linking reads the candidate CSV and writes <code>engagement_links.csv</code>.</p>
+          <pre>python linking.py</pre>
+          <p><a href="linking/output-columns.html">Read the seven output columns →</a></p>
+        </section>
+        <section class="run-saves">
+          <h2>Where did Finding stop?</h2>
+          <p>Check <code>engagement_candidates_progress.csv</code>. After an interruption, repeat the same command with unchanged inputs. The table shows the stages in assisted mode.</p>
+          <table>
+            <caption class="sr-only">Saved stages for an assisted Finding run</caption>
+            <thead><tr><th scope="col">Saved stage</th><th scope="col">What happens on resume</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">EXPANDED</th><td>Search using the saved names. <code>supplier_name_expansion.csv</code> lists the original suggestions and cleaned queries.</td></tr>
+              <tr><th scope="row">SEARCHED</th><td>Reuse the shortlist. If there are candidates, call 2 checks the groups marked <code>PENDING</code> in <code>engagement_candidates_review.csv</code>.</td></tr>
+              <tr><th scope="row">FILTERED</th><td>Apply the saved decisions and finish writing <code>engagement_candidates.csv</code> without repeating call 2.</td></tr>
+              <tr><th scope="row">READY</th><td>Start the next incident. Completed rows stay in place.</td></tr>
+              <tr><th scope="row">COMPLETE</th><td>The assisted run is complete. Repeating the command makes no new model calls.</td></tr>
+            </tbody>
+          </table>
+          <p class="run-warning"><strong>Starting over?</strong> Back up the outputs first. <code>python finding.py --llm --restart</code> replaces saved progress and can repeat paid calls. Offline runs start fresh after success.</p>
+        </section>
+      </div>
+      <section class="run-library">
+        <h2>Reference guides</h2>
+        <p>Open the Markdown files in your editor or on GitHub. The worked examples and matching rules run in this browser.</p>
+        <nav aria-label="Finding references"><strong>Finding</strong>
+          <a href="finding/README.md">Stage guide</a><a href="finding-rules.html">Interactive rules</a><a href="finding/matching.html">Worked examples</a><a href="finding/playground.md">Playground</a><a href="finding/evaluation.md">Evaluation</a>
+        </nav>
+        <nav aria-label="Linking references"><strong>Linking</strong>
+          <a href="linking/README.md">Stage guide</a><a href="linking/input-fields.md">Input fields</a><a href="linking/llm-request-example.json">Request example</a><a href="linking/output-columns.html">Output columns</a><a href="linking/evaluation.md">Evaluation</a>
+        </nav>
+      </section>
     </section>
     <div id="journey-panel" role="tabpanel" aria-labelledby="journey-tab" hidden>
     <section class="hero" aria-labelledby="incident-title">
       <div class="incident-copy">
-        <div class="hero-kicker"><i aria-hidden="true"></i> Incident record</div>
+        <div class="hero-kicker"><i aria-hidden="true"></i> Scenario A · Synthetic register · one confirmed link</div>
         <h1 id="incident-title"><span id="subject">Cisco</span> confirmed <span id="cause">its firmware defect</span> took the <span id="place">Leeds</span> branch <span id="device">router</span> offline.</h1>
       </div>
-      <div class="hero-art" aria-hidden="true"><img src="router.svg" alt=""></div>
+      <div class="hero-art" aria-hidden="true"><img src="assets/router.svg" alt=""></div>
     </section>
     <nav aria-label="Case journey" class="route">
       <button type="button" data-step="0" aria-current="step"><span class="stop-index">01</span><span>Classification</span></button>
@@ -151,7 +189,7 @@ python linking.py</pre>
     <div class="surface">
       <section id="classification" class="scene" aria-labelledby="class-title">
         <div class="scene-head">
-          <div><p class="eyebrow">Model 1</p><h2 id="class-title">Who caused the failure?</h2></div>
+          <div><p class="eyebrow">Upstream classification</p><h2 id="class-title">Who caused the failure?</h2></div>
         </div>
         <div class="class-grid" id="class-flow" data-phase="0" aria-label="Classification and supplier name extraction">
           <div class="cause-box"><span class="small-label">Cause in record</span><strong>“its firmware defect”</strong></div>
@@ -174,16 +212,16 @@ python linking.py</pre>
         <p class="note">Offline Finding keeps the strongest match for each engagement ID, then returns up to 140 per incident. Exact matches come first, followed by substring matches and fuzzy matches in descending similarity order.</p>
         <table class="records finding-records">
           <caption class="sr-only">Finding candidates for Cisco</caption>
-          <thead><tr><th scope="col">Engagement ID</th><th scope="col">Supplier in source</th><th scope="col">Match type</th><th scope="col">Fuzzy similarity (%)</th><th scope="col">Name clue</th></tr></thead>
+          <thead><tr><th scope="col">Engagement ID</th><th scope="col">Normalised supplier name</th><th scope="col">Match type</th><th scope="col">Fuzzy similarity (%)</th><th scope="col">Name clue</th></tr></thead>
           <tbody id="finding-rows"></tbody>
         </table>
       </section>
       <section id="linking" class="scene" aria-labelledby="linking-title" hidden>
-        <div class="scene-head"><div><p class="eyebrow">LLM linking · High precision</p><h2 id="linking-title">Which engagements cover the failure?</h2></div><div class="finding-guide-access"><span class="output-name">engagement_links.csv</span><a href="../app/linking/docs/output-columns.html">View the seven output columns →</a></div></div>
+        <div class="scene-head"><div><p class="eyebrow">Linking · Independent assessments</p><h2 id="linking-title">Which engagements cover the failure?</h2></div><div class="finding-guide-access"><span class="output-name">engagement_links.csv</span><a href="linking/output-columns.html">View the seven output columns →</a></div></div>
         <p class="prompt" id="linking-prompt">Mark any leads before revealing the evidence.</p>
         <table class="records link-records">
           <caption class="sr-only">Independent candidate assessments</caption>
-          <thead><tr><th scope="col">ID</th><th scope="col">Supplier in source</th><th scope="col">Engagement scope</th><th scope="col">Decision</th></tr></thead>
+          <thead><tr><th scope="col">ID</th><th scope="col">Normalised supplier name</th><th scope="col">Engagement scope</th><th scope="col">Decision</th></tr></thead>
           <tbody id="linking-rows"></tbody>
         </table>
       </section>
@@ -201,11 +239,11 @@ python linking.py</pre>
     <section id="map-panel" role="tabpanel" aria-labelledby="map-tab" hidden>
       <header class="map-incident">
         <div>
-          <p class="map-incident-label"><span>INC-1</span> Synthetic incident</p>
+          <p class="map-incident-label"><span>Scenario B</span> Synthetic register · two confirmed links</p>
           <h1><em>Cisco</em> confirmed its firmware defect took the Leeds branch router offline.</h1>
         </div>
         <dl class="map-classification">
-          <div><dt>Model 1 class</dt><dd>SUPPLIER</dd></div>
+          <div><dt>Upstream class</dt><dd>SUPPLIER</dd></div>
           <div><dt>Supplier name</dt><dd>Cisco</dd></div>
         </dl>
       </header>
@@ -229,7 +267,7 @@ python linking.py</pre>
         </section>
 
         <section class="map-stage" aria-labelledby="map-linking-title">
-          <h2 id="map-linking-title">LLM linking <span>High precision</span></h2>
+          <h2 id="map-linking-title">Linking <span>Service fit</span></h2>
           <p class="map-count"><strong id="map-result-count">3</strong><span id="map-breakdown">2 linked · 1 possible</span></p>
           <div class="map-results" id="map-results" role="group" aria-label="Linked and possibly linked engagements"></div>
           <details id="map-others" class="map-others">
@@ -258,7 +296,7 @@ python linking.py</pre>
       <tr><th scope="row">SUBSTRING</th><td>5+</td><td>Anywhere, ignoring spaces</td><td>Cisco → Fran<mark>cisco</mark></td></tr>
       <tr><th scope="row">FUZZY</th><td>5+</td><td>Levenshtein ≥ 50% on one or more adjacent words</td><td>Cisco → misco (80%)</td></tr>
     </tbody></table>
-    <p class="note footnote">Each engagement ID contributes its strongest match. Rank EXACT first, then SUBSTRING and then FUZZY by descending score. Equally ranked IDs keep their first-match order. Offline Finding keeps up to 140 IDs. Assisted Finding applies the supplier filter to all matching IDs across all queries.</p>
+    <p class="note footnote">Each engagement ID contributes its strongest match. Rank EXACT first, then SUBSTRING and then FUZZY by descending score. Equally ranked IDs keep their first-match order. Both modes select up to 140 IDs per incident. Assisted Finding filters those IDs without replacing excluded matches.</p>
     <p class="finding-guide-access"><a href="finding-rules.html#ranking">Explore candidate ranking →</a></p>
   </dialog>
 </body>

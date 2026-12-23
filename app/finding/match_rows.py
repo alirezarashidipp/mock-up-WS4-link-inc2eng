@@ -75,7 +75,8 @@ def find_expanded_matches(search_names, suppliers, engagement_id_column):
                 matches_by_name[name] = matches
             for search_name, method, score in matches_by_name[name]:
                 key = record_key(supplier, engagement_id_column, number)
-                yield key, supplier, column, search_name, method, score
+                # The winning source row must survive a restart, even for repeated or blank IDs.
+                yield key, number, column, search_name, method, score
 
 
 def incident_only_row(incident, name, supplier_headers):

@@ -40,11 +40,15 @@ def incident_context(incident, supplier_column):
     }
 
 
-def expand_names(request, prompt, context, standardised):
+def expand_names(request, prompt, context):
     response = request({"incident": context}, prompt, NameExpansion)
+    return response.alternative_names
+
+
+def prepare_search_names(standardised, alternatives):
     names = {standardised: "STANDARDISED"}
     seen = {standardised.replace(" ", "")}
-    for suggestion in response.alternative_names:
+    for suggestion in alternatives:
         name = clean_name(suggestion)
         compact = name.replace(" ", "")
         if not compact or compact == "unknown" or compact in seen:

@@ -170,28 +170,33 @@ class FindingLLMIntegrationTests(TestCase):
         self.assertEqual([r["supplier_number"] for r in review if r["filter_decision"] == "EXCLUDED"],
                          ["3", "5", "3"])
 
-    def test_binary_filter_maps_decisions_to_every_distinct_group(self):
-        names = [f"BT Office {i}" for i in range(1, 301)]
-        self.exclude = {names[0], names[139], names[-1]}
-        rows = self.run_finding("BT", [[str(i), "", name, ""] for i, name in enumerate(names, 1)])
-        self.assertEqual(len(self.requests), 2)
-        self.assertEqual(len(self.requests[1]["suppliers"]), len(names))
-        self.assertEqual([r["ENGAGEMENT_ID"] for r in rows], [str(i) for i in range(2, 300) if i != 140])
+    def test_each_incident_filters_its_top_140_without_backfilling_exclusions(self):
+        names = [f"BT Office {i}" for i in range(1, 151)]
+        self.exclude = {names[0], names[69], names[139]}
+        engagements = [[str(i), "", name, ""] for i, name in enumerate(names, 1)]
+        rows = self.run_finding("BT", engagements, [
+            ["002", "SUPPLIER", "BT", "WAN outage", "Paris circuit failed.", ""],
+        ])
+        self.assertEqual(len(self.requests), 4)
+        for request in self.requests[1::2]:
+            self.assertEqual([s["THIRD_PARTY_NORMALISED_NAME"] for s in request["suppliers"]], names[:140])
+        expected = [str(i) for i in range(2, 140) if i != 70]
+        for incident in ("001", "002"):
+            self.assertEqual([r["ENGAGEMENT_ID"] for r in rows if r["incident_id"] == incident], expected)
 
-    def test_stronger_suggested_matches_rank_first_without_displacing_original_matches(self):
+    def test_stronger_suggested_matches_can_take_all_140_places(self):
         self.alternatives = ["Northstar Data Systems"]
         original = [[f"A{i}", "NDS UK Ltd", "NDS UK", "Original"] for i in range(160)]
-        other = [[f"B{i}", "Northstar Data Systems", "Northstar Data Systems", "Other"] for i in range(250)]
+        other = [[f"B{i}", "Northstar Data Systems", "Northstar Data Systems", "Other"] for i in range(160)]
         rows = self.run_finding("NDS", original + other)
         baseline = self.root / "offline.csv"
         finding.main(self.root, baseline)
         offline_ids = {row["ENGAGEMENT_ID"] for row in read_csv(baseline)}
         self.assertEqual(offline_ids, {f"A{i}" for i in range(140)})
-        self.assertEqual([row["ENGAGEMENT_ID"] for row in rows], [r[0] for r in other + original])
-        self.assertEqual([row["query_source"] for row in read_csv(self.review)],
-                         ["SUGGESTED"] * len(other) + ["STANDARDISED"] * len(original))
+        self.assertEqual([row["ENGAGEMENT_ID"] for row in rows], [f"B{i}" for i in range(140)])
+        self.assertEqual([row["query_source"] for row in read_csv(self.review)], ["SUGGESTED"] * 140)
         self.connect.assert_called_once()
-        self.assertEqual(len(self.requests[1]["suppliers"]), 2)
+        self.assertEqual(len(self.requests[1]["suppliers"]), 1)
 
     def test_empty_expansion_searches_only_the_cleaned_original_name(self):
         rows = self.run_finding("B.T.", [
@@ -204,18 +209,19 @@ class FindingLLMIntegrationTests(TestCase):
 
     def test_equal_matches_keep_source_order_across_search_names_after_deduplication(self):
         self.alternatives = ["Quorum"]
-        other = [[str(i), "", "Quorum", ""] for i in range(249)]
+        other = [[str(i), "", "Quorum", ""] for i in range(138)]
         rows = self.run_finding("B.T.", other + [
             ["UK", "", "BT", "First original name match"],
+            ["UK", "", "BT", "Duplicate ID"],
             ["GB", "", "BT", "Second original name match"],
-            ["GB", "", "BT UK", "Weaker duplicate"],
+            ["IE", "", "BT", "Outside the first 140 distinct IDs"],
         ])
         self.assertEqual([row["ENGAGEMENT_ID"] for row in rows], [r[0] for r in other] + ["UK", "GB"])
         self.assertEqual(rows[-1]["match_type"], "EXACT")
         sources = {row["ENGAGEMENT_ID"]: row["query_source"] for row in read_csv(self.review)}
         self.assertEqual(sources["UK"], "STANDARDISED")
         self.assertEqual(sources["GB"], "STANDARDISED")
-        self.assertEqual(sources["248"], "SUGGESTED")
+        self.assertEqual(sources["137"], "SUGGESTED")
 
     def test_filter_honours_configured_order_and_groups_equivalent_spellings(self):
         columns = finding.read_columns(finding.COLUMNS)
@@ -321,11 +327,12 @@ class FindingLLMIntegrationTests(TestCase):
     def test_only_retained_engagements_reach_linking_in_batches_of_twenty(self):
         self.alternatives = ["Northstar Data Systems"]
         self.exclude = {"NDS Dental Supplies"}
-        kept = [[f"R{i:03}", "Northstar", "Northstar Data Systems", "WAN"] for i in range(263)]
+        kept = [[f"R{i:03}", "Northstar", "Northstar Data Systems", "WAN"] for i in range(70)]
         removed = [[f"X{i:03}", "Dental", "NDS Dental Supplies", "Supplies"] for i in range(180)]
         rows = self.run_finding("NDS", removed + kept)
         self.assertEqual(len(self.requests[1]["suppliers"]), 2)
-        self.assertEqual(len(read_csv(self.review)), len(kept) + len(removed))
+        self.assertEqual([r["ENGAGEMENT_ID"] for r in read_csv(self.review)],
+                         [r[0] for r in kept + removed[:70]])
         self.assertEqual([r["ENGAGEMENT_ID"] for r in rows], [r[0] for r in kept])
 
         batches = []
@@ -348,5 +355,5 @@ class FindingLLMIntegrationTests(TestCase):
         connection = nullcontext((client, "offline-model", 0.1))
         with patch.object(linking, "llm_connection", return_value=connection):
             linking.main(self.output, self.root / "links.csv")
-        self.assertEqual([len(batch) for batch in batches], [20] * 13 + [3])
+        self.assertEqual([len(batch) for batch in batches], [20, 20, 20, 10])
         self.assertEqual([value for batch in batches for value in batch], [r[0] for r in kept])

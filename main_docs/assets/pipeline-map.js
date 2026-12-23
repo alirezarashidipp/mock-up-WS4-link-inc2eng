@@ -3,9 +3,9 @@
   const engagements = [
     {
       id: 'ENG20', name: 'Cisco', method: 'EXACT', decision: 'LINKED',
-      scope: 'Restore Cisco WAN router service after outages at the Leeds branch.',
-      reason: 'The Leeds router outage falls within the contracted recovery service.',
-      rank: 'Rank 2', rankReason: 'The agreement covers recovery at Leeds. ENG40 identifies the firmware activity more precisely.',
+      scope: 'Fix Cisco router firmware defects across all UK branches.',
+      reason: 'The UK-wide firmware service covers the fault at Leeds.',
+      rank: 'Rank 2', rankReason: 'All UK branches are covered. ENG40 names Leeds directly.',
     },
     {
       id: 'ENG41', name: 'Cisco', method: 'EXACT', decision: 'NOT_LINKED',
@@ -14,14 +14,14 @@
     },
     {
       id: 'ENG31', name: 'Estrada Soto Francisco', method: 'SUBSTRING', decision: 'POSSIBLY_LINKED',
-      scope: 'Cisco provides WAN router support as a subcontractor. Covered sites are unspecified.',
-      reason: 'The service fits the failure. Leeds coverage still needs confirmation.',
+      scope: 'Cisco fixes router firmware as a subcontractor. Covered sites are unspecified.',
+      reason: 'The firmware service fits, but Leeds coverage is unclear.',
     },
     {
       id: 'ENG40', name: 'Cisco Systems', method: 'SUBSTRING', decision: 'LINKED',
-      scope: 'Firmware maintenance for Cisco routers at the Leeds branch.',
-      reason: 'The supplier, router firmware and branch all match the incident.',
-      rank: 'Rank 1', rankReason: 'The contract names both the firmware maintenance activity and the affected branch.',
+      scope: 'Fix Cisco router firmware defects at the Leeds branch.',
+      reason: 'The contract covers this firmware fault at Leeds.',
+      rank: 'Rank 1', rankReason: 'The contract names both the firmware fix and the affected branch.',
     },
     {
       id: 'ENG60', name: 'misco', method: 'FUZZY', fuzzySimilarityPct: 80, decision: 'NOT_LINKED',
@@ -193,8 +193,8 @@
     }
   }
 
-  const tabs = [get('assisted-tab'), get('journey-tab'), get('map-tab')];
-  const hashes = ['#assisted', '#case-journey', '#pipeline-map'];
+  const tabs = [get('assisted-tab'), get('journey-tab'), get('map-tab'), get('run-tab')];
+  const hashes = ['#assisted', '#case-journey', '#pipeline-map', '#run-guide'];
 
   function showView() {
     const current = tabs[hashes.indexOf(location.hash)] || tabs[0];

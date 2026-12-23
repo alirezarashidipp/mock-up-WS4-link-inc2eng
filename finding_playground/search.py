@@ -103,9 +103,9 @@ def sample_search():
     groups = [
         ("British Telecom", 30),
         ("British Telecommunications", 25),
-        ("BT Dental", 100),
+        ("BT Dental", 40),
         ("British Telecom Ireland", 15),
-        ("BT Travel", 80),
+        ("BT Travel", 30),
     ]
     config = finding.read_columns(finding.COLUMNS)["engagement"]
     field = config["search_columns_eng"][0]

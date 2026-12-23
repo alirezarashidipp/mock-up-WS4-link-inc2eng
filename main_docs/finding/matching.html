@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>12 supplier matching examples · WS4 Finding</title>
+  <link rel="icon" href="../assets/router.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/journey.css">
+  <style>
+    nav { display: flex; gap: 24px; font-size: 14px; font-weight: 600; }
+    a { color: var(--ink); text-underline-offset: 3px; }
+    a:hover { color: var(--red); }
+    a:focus-visible { outline: 3px solid var(--red); outline-offset: 4px; }
+    .example { padding: 24px 30px; background: var(--dark); color: var(--hero-ink); }
+    .example p { margin-top: 12px; max-width: 96ch; }
+    .example code { color: #ffc1c8; }
+    code { font: .96em var(--mono); }
+    table { width: 100%; border-collapse: collapse; background: var(--paper); font-size: 14px; }
+    caption { padding: 22px 0 12px; text-align: left; font-size: 16px; }
+    th, td { padding: 11px 13px; border: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { font-weight: 600; }
+    thead { background: var(--soft); }
+    tbody tr:nth-child(even) { background: var(--canvas); }
+    tbody tr:hover { background: var(--pale); }
+    tbody td:nth-child(3), tbody td:nth-child(5) { font-family: var(--mono); }
+    tbody td:last-child { width: 31%; }
+    tbody td:last-child code:first-child { font-weight: 700; }
+    section { margin: 24px 0; max-width: 95ch; }
+    h2 { font-size: 26px; margin-bottom: 12px; }
+    section p + p { margin-top: 10px; }
+    @media print {
+      .mast { display: none; }
+      .page { width: 100%; padding: 0; }
+      .example, .example code { color: black; background: white; padding: 0; }
+      table { font-size: 10pt; }
+      th, td { padding: 5px; }
+      tr { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <header class="mast">
+    <div class="mast-inner">
+      <div class="brand"><span class="brand-sign" aria-hidden="true"></span><b>WS4</b><span class="mast-divider"></span>Finding</div>
+      <nav aria-label="Finding resources">
+        <a href="../index.html#assisted">BT simulation</a>
+        <a href="../finding-rules.html">Interactive rules</a>
+        <a href="README.md">Finding guide</a>
+      </nav>
+    </div>
+  </header>
+  <main class="page">
+    <header class="example">
+      <h1>12 supplier matching examples</h1>
+      <p>Take a <code>SUPPLIER</code> incident naming <code>The Azure-Solutions (Ltd.)</code>. Finding turns it into <code>the azure solutions ltd</code>, removes common words and saves <code>azure</code> in <code>standardised_supplier_name</code>. The original name stays in the candidate CSV.</p>
+      <p>Offline, <code>Azure</code> gives an exact match and <code>Microsoft Azure</code> gives a substring match. <code>Microsoft</code> alone misses. Assisted Finding can also search for Microsoft if the model suggests it.</p>
+    </header>
+    <div>
+      <table>
+        <caption>Each row is a separate offline search against <code>THIRD_PARTY_NORMALISED_NAME</code> in <code>ENG_ALL.csv</code>. The query and compact field omit spaces. Short queries still require a whole word in the cleaned field.</caption>
+        <thead>
+          <tr>
+            <th scope="col">Scenario</th>
+            <th scope="col">Incident name</th>
+            <th scope="col">Query</th>
+            <th scope="col">Register name</th>
+            <th scope="col">Compact field</th>
+            <th scope="col">Candidate CSV outcome</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">1. Case and spacing</th>
+            <td>PINGidentity</td>
+            <td>pingidentity</td>
+            <td>Ping Identity</td>
+            <td>pingidentity</td>
+            <td><code>EXACT</code></td>
+          </tr>
+          <tr>
+            <th scope="row">2. Punctuation and suffix</th>
+            <td>The North-Star (Solutions); PLC</td>
+            <td>northstar</td>
+            <td>North Star</td>
+            <td>northstar</td>
+            <td><code>EXACT</code></td>
+          </tr>
+          <tr>
+            <th scope="row">3. Abbreviation missing from the field</th>
+            <td>GCP</td>
+            <td>gcp</td>
+            <td>Google LLC</td>
+            <td>google</td>
+            <td>One <code>NO_MATCH</code> row. The cleaned field lacks the word <code>gcp</code>.</td>
+          </tr>
+          <tr>
+            <th scope="row">4. Blank normalised name</th>
+            <td>Acme</td>
+            <td>acme</td>
+            <td>Blank</td>
+            <td>Empty</td>
+            <td>One <code>NO_MATCH</code> row. Finding skips this engagement even if <code>THIRD_PARTY_NAME</code> contains Acme.</td>
+          </tr>
+          <tr>
+            <th scope="row">5. Exact match in the normalised name</th>
+            <td>Orion</td>
+            <td>orion</td>
+            <td>ORION</td>
+            <td>orion</td>
+            <td><code>EXACT</code></td>
+          </tr>
+          <tr>
+            <th scope="row">6. Name with a region</th>
+            <td>Microsoft</td>
+            <td>microsoft</td>
+            <td>MICROSOFT EMEA</td>
+            <td>microsoftemea</td>
+            <td><code>SUBSTRING</code></td>
+          </tr>
+          <tr>
+            <th scope="row">7. Three-letter input as a whole word</th>
+            <td>ICE</td>
+            <td>ice</td>
+            <td>ICE Data Services</td>
+            <td>icedata</td>
+            <td><code>SUBSTRING</code>. The cleaned name contains the word <code>ice</code>. The same query misses <code>Office Supplies</code>.</td>
+          </tr>
+          <tr>
+            <th scope="row">8. Typo</th>
+            <td>Microsfot</td>
+            <td>microsfot</td>
+            <td>Microsoft Ltd</td>
+            <td>microsoft</td>
+            <td><code>FUZZY</code>. Two edits in nine letters give <code>77.78</code> in <code>fuzzy_similarity_pct</code>.</td>
+          </tr>
+          <tr>
+            <th scope="row">9. Short name inside a longer word</th>
+            <td>BT</td>
+            <td>bt</td>
+            <td>btartbox</td>
+            <td>btartbox</td>
+            <td>One <code>NO_MATCH</code> row. The letters <code>bt</code> must form a whole word.</td>
+          </tr>
+          <tr>
+            <th scope="row">10. Incident class is HSBC</th>
+            <td>Acme</td>
+            <td>Skipped</td>
+            <td>Acme</td>
+            <td>acme</td>
+            <td>Zero rows. Class filter excludes the incident.</td>
+          </tr>
+          <tr>
+            <th scope="row">11. Short name with a typo</th>
+            <td>IBM</td>
+            <td>ibm</td>
+            <td>IBN</td>
+            <td>ibn</td>
+            <td>One <code>NO_MATCH</code> row. Fuzzy matching requires at least five characters.</td>
+          </tr>
+          <tr>
+            <th scope="row">12. Two engagements</th>
+            <td>Acme</td>
+            <td>acme</td>
+            <td>Acme<br>Acme UK Limited</td>
+            <td>acme<br>acmeuk</td>
+            <td>Two rows. ENG-1 gives an <code>EXACT</code> match and ENG-2 gives a <code>SUBSTRING</code> match.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <section>
+      <h2>Why does one incident produce no rows?</h2>
+      <p>Scenario 10 fails the <code>SUPPLIER</code> class check. Finding also skips blank supplier names and the whole value <code>Unknown</code>, ignoring case and surrounding whitespace. A selected name that becomes empty during cleaning, such as <code>Solutions Ltd</code>, gets one <code>INVALID_NAME</code> row. A usable name with no candidate gets one <code>NO_MATCH</code> row.</p>
+    </section>
+    <section>
+      <h2>Which fuzzy score wins?</h2>
+      <p>For queries of five or more characters, Finding uses Levenshtein similarity to check consecutive words. The first span scoring at least 50% supplies the field’s score. For <code>Cisco</code> against <code>Syscom misco</code>, the search stops at <code>Syscom</code> (50%).</p>
+      <p>Now put <code>Syscom</code> and <code>misco</code> on separate rows with the same engagement ID. Finding compares the two recorded scores and keeps the row with <code>misco</code> (80%). A lower threshold can admit unrelated names, while a higher one can miss genuine spelling variants.</p>
+    </section>
+    <section>
+      <h2>Which 140 engagements reach the shortlist?</h2>
+      <p>With 100 exact, 30 substring and 25 fuzzy matches across distinct IDs, Finding selects the 100 exact matches, all 30 substring matches and the 10 highest-scoring fuzzy matches. Tied IDs keep their first-match order.</p>
+      <p>With 139 exact matches, one substring match and an 80% fuzzy match, the substring takes the last place. With only fuzzy matches left after the 139 exact matches, the highest recorded fuzzy score wins that place.</p>
+      <p>Offline Finding saves this shortlist directly. Assisted Finding checks supplier groups before saving candidates. Explore the <a href="../index.html#assisted">BT simulation</a> to see what happens when the filter excludes a group.</p>
+    </section>
+  </main>
+</body>
+</html>

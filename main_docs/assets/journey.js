@@ -1,11 +1,11 @@
 (() => {
   const candidates = [
     { id: 'E01', name: 'Cisco', method: 'EXACT', clue: 'Same full name',
-      scope: 'WAN router support for the Leeds branch.', decision: 'LINKED', tone: 'linked' },
+      scope: 'Fix router firmware defects at the Leeds branch.', decision: 'LINKED', tone: 'linked' },
     { id: 'E02', name: 'Cisco', method: 'EXACT', clue: 'Same full name',
       scope: 'Video conferencing licences only.', decision: 'NOT_LINKED', tone: 'excluded' },
     { id: 'E03', name: 'Estrada Soto Francisco', method: 'SUBSTRING', clue: 'Five letters inside Francisco',
-      scope: 'Cisco provides WAN router support as a subcontractor. Covered branches unspecified.', decision: 'POSSIBLY_LINKED', tone: 'possible' },
+      scope: 'Cisco fixes router firmware as a subcontractor. Branch coverage unspecified.', decision: 'POSSIBLY_LINKED', tone: 'possible' },
     { id: 'E04', name: 'misco', method: 'FUZZY', fuzzySimilarityPct: 80, clue: 'C → m',
       scope: 'Desktop hardware supply only.', decision: 'NOT_LINKED', tone: 'excluded' },
   ];
@@ -66,7 +66,7 @@
 
   function drawLinks() {
     element('linking-prompt').textContent = revealed
-      ? 'E01 receives Rank 1. Its contract covers WAN router support at the affected Leeds branch. The other three engagements have no confirmed link.'
+      ? 'E01 receives Rank 1. It covers the router firmware defect at the Leeds branch. The other three engagements have no confirmed link.'
       : 'Mark any leads before revealing the evidence.';
     element('linking-rows').innerHTML = candidates.map((row, index) => {
       const selected = guesses.has(row.id) ? 'checked' : '';

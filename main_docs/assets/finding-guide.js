@@ -19,7 +19,7 @@
     { id: 'ranking', label: 'Candidate selection', title: 'How does Finding rank matches?',
       summary: 'Keep the strongest match per engagement ID. Rank EXACT first, then SUBSTRING, then FUZZY by descending score.' },
     { id: 'filter', label: 'Assisted Finding · Model call 2', title: 'Could this be the same supplier?',
-      summary: 'Send each distinct THIRD_PARTY_NORMALISED_NAME across all matched engagements once. Grouping ignores case and extra spaces.' },
+      summary: 'Send each distinct THIRD_PARTY_NORMALISED_NAME from the selected IDs once. Grouping ignores case and extra spaces.' },
   ];
   const examples = {
     prepare: [
