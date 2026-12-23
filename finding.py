@@ -1,16 +1,18 @@
 import argparse
-from collections import Counter
+from contextlib import closing
 from pathlib import Path
 
 import yaml
+from filelock import FileLock
 
 from app.finding.clean_incidents import clean_incidents
 from app.finding.clean_suppliers import clean_suppliers
 from app.finding.deduplicate_candidates import deduplicate_candidates
-from app.finding.match_rows import find_matches
+from app.finding.match_rows import find_matches, record_key
+from app.finding.progress import finish_run, open_progress, run_signature, save_incident
 from app.finding.read_incidents import read_incidents
 from app.finding.read_suppliers import read_suppliers
-from app.finding.save_csv import REVIEW_HEADERS, candidate_headers, save_candidates, save_csv
+from app.finding.save_csv import candidate_headers
 from app.finding.select_incidents import select_incidents
 
 
@@ -55,12 +57,14 @@ def read_columns(path):
     return columns
 
 
-def main(input_dir=INPUT, output_file=OUTPUT, columns_file=COLUMNS, *, use_llm=False):
+def main(input_dir=INPUT, output_file=OUTPUT, columns_file=COLUMNS, *, use_llm=False, restart=False):
+    input_dir = Path(input_dir)
     output_file = Path(output_file)
     if output_file.suffix.lower() != ".csv":
         raise ValueError("Choose a CSV candidate output.")
 
     columns = read_columns(columns_file)
+    signature = run_signature(input_dir, columns, use_llm)
     incident_fields = columns["incident"]
     engagement_fields = columns["engagement"]
 
@@ -71,23 +75,39 @@ def main(input_dir=INPUT, output_file=OUTPUT, columns_file=COLUMNS, *, use_llm=F
     supplier_headers, suppliers = read_suppliers(input_dir, engagement_fields)
     suppliers = clean_suppliers(suppliers, engagement_fields["search_columns_eng"])
 
+    headers = candidate_headers(incident_headers, supplier_headers, columns["candidate"])
+    output_file.parent.mkdir(parents=True, exist_ok=True)
+    with FileLock(str(output_file) + ".lock", timeout=0):
+        progress = open_progress(output_file, headers, signature, use_llm, restart)
+        if use_llm:
+            from app.finding.assisted import assisted_incidents
+
+            batches = assisted_incidents(incidents, suppliers, supplier_headers, columns, progress=progress)
+            with closing(batches):
+                for candidates, review in batches:
+                    save_incident(progress, candidates, review)
+        else:
+            incident_id = incident_fields["identifier"]
+            engagement_id = engagement_fields["identifier"]
+            groups = {}
+            for number, (incident, name) in enumerate(incidents):
+                key = record_key(incident, incident_id, number)
+                groups.setdefault(key, []).append((incident, name))
+
+            completed = progress["state"]["completed"]
+            for group in list(groups.values())[completed:]:
+                matches = find_matches(group, suppliers, incident_id, engagement_id, supplier_headers)
+                candidates = deduplicate_candidates(matches)
+                save_incident(progress, candidates)
+
+        finish_run(progress, use_llm)
     if use_llm:
-        from app.finding.assisted import run_assisted
-
-        candidate_headers(incident_headers, supplier_headers, columns["candidate"])
-        results, review = run_assisted(incidents, suppliers, supplier_headers, columns)
-        review_file = output_file.with_name(output_file.stem + "_review.csv")
-        save_csv(review_file, REVIEW_HEADERS, review)
-        print(f"Saved supplier search and exclusion details to {review_file}.")
-    else:
-        matches = find_matches(incidents, suppliers, incident_fields["identifier"], engagement_fields["identifier"],
-                               supplier_headers)
-        results = deduplicate_candidates(matches)
-
-    save_candidates(output_file, incident_headers, supplier_headers, results, columns["candidate"])
-    counts = Counter(row[-1] for row in results)
-    print(f"Selected {len(incidents)} supplier incident rows. Saved {len(results)} Finding rows to {output_file}.")
-    print(f"MATCHED: {counts['MATCHED']}, NO_MATCH: {counts['NO_MATCH']}, INVALID_NAME: {counts['INVALID_NAME']}.")
+        print(f"Supplier names: {progress['paths']['expansion']}")
+        print(f"Candidate review: {progress['paths']['review']}")
+    counts = progress["state"]["counts"]
+    print(f"Selected {len(incidents)} supplier incident rows. Saved {sum(counts.values())} Finding rows to {output_file}.")
+    print(f"MATCHED: {counts.get('MATCHED', 0)}, NO_MATCH: {counts.get('NO_MATCH', 0)}, "
+          f"INVALID_NAME: {counts.get('INVALID_NAME', 0)}.")
 
 
 if __name__ == "__main__":
@@ -95,4 +115,7 @@ if __name__ == "__main__":
     parser.add_argument("--llm", action="store_true",
                         help="Send supplier names, descriptions, product or service and root cause to the configured model "
                              "for name expansion and supplier filtering. The default search is offline.")
-    main(use_llm=parser.parse_args().llm)
+    parser.add_argument("--restart", action="store_true",
+                        help="Start from the first incident and replace saved Finding progress and results.")
+    args = parser.parse_args()
+    main(use_llm=args.llm, restart=args.restart)

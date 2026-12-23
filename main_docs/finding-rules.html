@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#192127">
-  <link rel="icon" href="router.svg" type="image/svg+xml">
+  <link rel="icon" href="assets/router.svg" type="image/svg+xml">
   <title>Finding rules · WS4</title>
-  <link rel="stylesheet" href="journey.css">
-  <link rel="stylesheet" href="finding-guide.css">
-  <script src="finding-lab.js" defer></script>
-  <script src="finding-guide.js" defer></script>
+  <link rel="stylesheet" href="assets/journey.css">
+  <link rel="stylesheet" href="assets/finding-guide.css">
+  <script src="assets/finding-lab.js" defer></script>
+  <script src="assets/finding-guide.js" defer></script>
 </head>
 <body class="guide">
   <header class="mast"><div class="mast-inner">
@@ -22,7 +22,7 @@
       <a class="sample-link" href="index.html#assisted">
         <span class="sample-label">Explore the interactive BT example <span aria-hidden="true">→</span></span>
         <span class="sample-counts">
-          <span><b>250</b> candidates</span><span aria-hidden="true">→</span>
+          <span><b>140</b> candidates</span><span aria-hidden="true">→</span>
           <span><b>5</b> name groups</span><span aria-hidden="true">→</span>
           <span><b>70</b> retained</span>
         </span>
@@ -62,7 +62,8 @@
                 </ul>
               </div>
             </div>
-            <p class="mode-note"><b>Offline Finding</b> runs with <code>python finding.py</code>. It searches only the cleaned incident name, keeps up to 140 IDs per incident and skips both model calls.</p>
+            <p class="mode-note"><b>After call 1</b>, Finding writes the raw suggestions and cleaned search terms as two lists in <code>supplier_name_expansion.csv</code>. If the run stops here, it can search using those saved names.</p>
+            <p class="handoff"><b>Offline Finding</b> runs with <code>python finding.py</code>. It searches only the cleaned incident name, keeps up to 140 IDs per incident and skips both model calls.</p>
           </div>
           <div id="prepare-body" hidden>
             <div class="choices" aria-label="Example supplier" role="group" id="prepare-choices"></div>
@@ -80,18 +81,19 @@
             </details>
           </div>
           <div id="ranking-body" hidden>
-            <p class="mode-note"><b>Assisted Finding</b> ranks the cleaned original and up to five suggestions together. No IDs are reserved. The top <b>250</b> go to the supplier filter. <b>Offline Finding</b> sends up to <b>140</b> directly to Linking.</p>
+            <p class="mode-note">Both modes select up to <b>140</b> distinct IDs per incident. <b>Assisted Finding</b> ranks the original name and up to five suggestions together, then groups only the selected IDs for filtering. <b>Offline Finding</b> saves the selection directly.</p>
             <table class="records prep-table rank-table">
               <caption>Example if both searches find the same 280 distinct IDs for one incident</caption>
-              <thead><tr><th scope="col">Match</th><th scope="col">IDs</th><th scope="col">Assisted</th><th scope="col">Offline</th></tr></thead>
+              <thead><tr><th scope="col">Match</th><th scope="col">IDs</th><th scope="col">Assisted before filtering</th><th scope="col">Offline</th></tr></thead>
               <tbody>
                 <tr><th scope="row">EXACT</th><td>100</td><td>100</td><td>100</td></tr>
-                <tr><th scope="row">SUBSTRING</th><td>90</td><td>90</td><td>40</td></tr>
-                <tr><th scope="row">FUZZY</th><td>90</td><td>60</td><td>0</td></tr>
+                <tr><th scope="row">SUBSTRING</th><td>90</td><td>40</td><td>40</td></tr>
+                <tr><th scope="row">FUZZY</th><td>90</td><td>0</td><td>0</td></tr>
               </tbody>
-              <tfoot><tr><th scope="row">Total</th><td>280</td><td>250</td><td>140</td></tr></tfoot>
+              <tfoot><tr><th scope="row">Total</th><td>280</td><td>140</td><td>140</td></tr></tfoot>
             </table>
-            <p class="guide-summary">Tied IDs keep their first-match order. In this example, the 60 highest fuzzy scores reach the assisted filter.</p>
+            <p class="guide-summary">Tied IDs keep their first-match order. If the filter excludes 70 of the 140 selected IDs, 70 remain. Lower-ranked matches stay outside the selection.</p>
+            <p class="handoff">Assisted Finding saves the shortlist with <code>PENDING</code> decisions before call 2. <a href="finding/matching.html">Explore 12 worked examples →</a></p>
           </div>
           <div id="filter-body" hidden>
             <div class="call-layout">
@@ -112,8 +114,8 @@
                 <p><b class="flag drop">0</b> Exclude only a clearly different supplier.</p>
               </div>
             </div>
-            <p class="mode-note"><b>Review</b> the matched query, group number and <code>KEPT</code> or <code>EXCLUDED</code> result in <code>engagement_candidates_review.csv</code>.</p>
-            <p class="handoff"><b>Linking</b> reads <code>engagement_candidates.csv</code> and checks the service fit of each retained engagement. If none remain, Finding records <code>NO_MATCH</code>.</p>
+            <p class="mode-note">In <code>engagement_candidates_review.csv</code>, <code>supplier_number</code> identifies a group within this incident. Each row in that group changes from <code>PENDING</code> to <code>KEPT</code> (1) or <code>EXCLUDED</code> (0).</p>
+            <p class="handoff">Finding saves retained IDs in <code>engagement_candidates.csv</code> for Linking. If no ID survives, Finding records <code>NO_MATCH</code>. An unusable cleaned incident name produces <code>INVALID_NAME</code>. <a href="index.html#run-guide">Run and resume →</a></p>
           </div>
           <div id="match-body" hidden>
             <div class="choices" aria-label="Comparison examples" role="group" id="match-choices"></div>

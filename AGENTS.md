@@ -2,7 +2,7 @@
 
 Keep the stage-one entry point in `finding.py` at the project root. Use plain functions under `app/finding/`. In `main()`, show the steps for reading each source, selecting incident rows, cleaning names, matching and saving.
 
-Use CSV for all incident, engagement and result files. Preserve original source values in the candidate file. Keep code, definitions, documentation and output labels in English. Update the relevant stage guide in `app/finding/docs/README.md` or `app/linking/docs/README.md` when behaviour changes. Keep the project-root `README.md` aligned with both guides. Documentation describes the current project state.
+Use CSV for all incident, engagement and result files. Preserve original source values in the candidate file. Keep code, definitions, documentation and output labels in English. Keep project documentation in `main_docs/`. Update the relevant stage guide in `main_docs/finding/README.md` or `main_docs/linking/README.md` when behaviour changes. Keep the project-root `README.md` aligned with both guides. Documentation describes the current project state.
 
 Use the shared cleaner in `app/finding/clean_names.py` for incident and engagement names. Keep the cleaned incident name in `standardised_supplier_name`. Use model suggestions only as additional search terms in assisted Finding. Search the fields in `engagement.search_columns_eng` in their configured order. Yield each matching field from `app/finding/match_rows.py`. Deduplicate candidates per incident and engagement ID in `app/finding/deduplicate_candidates.py` before saving.
 

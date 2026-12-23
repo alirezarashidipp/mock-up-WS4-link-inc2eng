@@ -11,21 +11,21 @@
   const groups = [
     ['British Telecom', 30],
     ['British Telecommunications', 25],
-    ['BT Dental', 100],
+    ['BT Dental', 40],
     ['British Telecom Ireland', 15],
-    ['BT Travel', 80],
+    ['BT Travel', 30],
   ];
   const initial = [1, 1, 0, 1, 0];
   const keep = initial.slice();
   const total = groups.reduce((sum, group) => sum + group[1], 0);
-  const reviewed = [1, 8, 31, 32, 156];
+  const reviewed = [1, 8, 31, 32, 96];
   // Fictional Linking outcomes in descending order of service fit.
   const linked = [
     [1, 'London WAN circuit repair', 'Covers this office and a fibre cut on the managed circuit.'],
     [31, 'Managed WAN restoration', 'Covers WAN outages across London sites.'],
     [8, 'Local access maintenance', 'Covers the last mile of the affected connection.'],
     [32, 'Regional network operations', 'Includes incident restoration across the UK network.'],
-    [156, 'Cross-border carrier support', 'Includes recovery for the London end of this circuit.'],
+    [96, 'Cross-border carrier support', 'Includes recovery for the London end of this circuit.'],
   ];
   const label = n => 'ENG-' + String(n).padStart(4, '0');
   const calls = n => n + (n === 1 ? ' call' : ' calls');

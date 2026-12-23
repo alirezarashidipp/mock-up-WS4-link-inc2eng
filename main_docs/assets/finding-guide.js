@@ -16,10 +16,10 @@
       summary: '1–4 characters require a whole word. From 5 characters, the query can appear inside or across words.' },
     { id: 'fuzzy', label: 'Match priority 3', title: 'How close is close enough?',
       summary: 'For queries of 5+ characters, compare consecutive reference words. The first score at or above ' + thresholdLabel + ' passes.' },
-    { id: 'ranking', label: 'Candidate selection', title: 'Which engagements make the shortlist?',
+    { id: 'ranking', label: 'Candidate selection', title: 'How does Finding rank matches?',
       summary: 'Keep the strongest match per engagement ID. Rank EXACT first, then SUBSTRING, then FUZZY by descending score.' },
     { id: 'filter', label: 'Assisted Finding · Model call 2', title: 'Could this be the same supplier?',
-      summary: 'Send each distinct THIRD_PARTY_NORMALISED_NAME from the shortlist once. Grouping ignores case and extra spaces.' },
+      summary: 'Send each distinct THIRD_PARTY_NORMALISED_NAME from the selected IDs once. Grouping ignores case and extra spaces.' },
   ];
   const examples = {
     prepare: [

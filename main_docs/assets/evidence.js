@@ -2,14 +2,14 @@
   const cases = {
     E01: {
       decision: 'LINKED',
-      scope: '<mark>WAN router</mark> support for the <mark>Leeds branch</mark>.',
-      service: 'WAN router support',
+      scope: 'Fix <mark>router firmware defects</mark> at the <mark>Leeds branch</mark>.',
+      service: 'Router firmware fixes',
       branch: 'Leeds branch',
     },
     E03: {
       decision: 'POSSIBLY_LINKED',
-      scope: 'Cisco provides <mark>WAN router</mark> support as a subcontractor. Covered branches unspecified.',
-      service: 'WAN router support',
+      scope: 'Cisco fixes <mark>router firmware</mark> as a subcontractor. Branch coverage unspecified.',
+      service: 'Router firmware fixes',
       branch: 'Unspecified',
     },
   };
@@ -55,7 +55,7 @@
         <div class="ev-sources">
           <div class="ev-record">
             <div class="ev-label">Incident finding</div>
-            <p>Cisco confirmed its firmware defect took the <mark>Leeds branch</mark> <mark>router</mark> offline.</p>
+            <p>Cisco confirmed its <mark>firmware defect</mark> took the <mark>Leeds branch</mark> <mark>router</mark> offline.</p>
           </div>
           <div class="ev-record">
             <div class="ev-label">Engagement scope · ${id}</div>
@@ -66,7 +66,7 @@
           <colgroup><col><col class="ev-path-column"><col></colgroup>
           <thead class="ev-sr-only"><tr><th scope="col">Incident</th><th scope="col">Evidence type</th><th scope="col">Engagement</th></tr></thead>
           <tbody>
-            ${lane('Service', 'router', record.service)}
+            ${lane('Service', 'Router firmware defect', record.service)}
             ${lane('Branch', 'Leeds branch', record.branch, uncertain)}
           </tbody>
         </table>`;

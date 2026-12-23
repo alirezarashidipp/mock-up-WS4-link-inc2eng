@@ -113,6 +113,23 @@ class AssistedFindingEvaluationTests(TestCase):
             self.assertEqual(read_csv(replay / filename), read_csv(self.results / filename))
         self.assertFalse((replay / "review.csv").exists())
 
+    def test_candidate_limit_misses_are_distinct_from_supplier_exclusions(self):
+        write_csv(self.golden, PAIR_HEADERS, [["I1", "140"], ["I1", "141"]])
+        write_csv(self.root / "CLASSIFIED_INCIDENTS.csv", ["incident_id", "class", "classified_supplier_name"],
+                  [["I1", "SUPPLIER", "BT"]])
+        engagements = [[str(i), "BT North"] for i in range(1, 140)]
+        engagements.extend([["140", "BT South"], ["141", "BT West"]])
+        write_csv(self.root / "ENG_ALL.csv", ["ENGAGEMENT_ID", "THIRD_PARTY_NORMALISED_NAME"], engagements)
+
+        evaluate_assisted(self.golden, self.root, self.results)
+
+        overall = read_csv(self.results / "summary.csv")[-1]
+        self.assertEqual([overall[k] for k in ("candidates_before", "candidates_after", "correct_removed")],
+                         ["140", "139", "1"])
+        details = read_csv(self.results / "details.csv")
+        self.assertEqual([(r["engagement_id"], r["status_before"], r["status_after"], r["filter_decision"])
+                          for r in details], [("140", "FOUND", "MISSED", "EXCLUDED"), ("141", "MISSED", "MISSED", "")])
+
     def test_status_rows_count_as_zero_candidates_and_never_as_filtered_positives(self):
         write_csv(self.golden, PAIR_HEADERS, [["I1", "A"], ["I2", "B"]])
         write_csv(self.review, REVIEW_HEADERS, [

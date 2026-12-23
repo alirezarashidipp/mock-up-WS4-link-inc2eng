@@ -179,7 +179,7 @@
         <div class="stage">
           <h3><span>02</span>Python search</h3>
           <div class="stat" id="before"></div><p id="methods"></p>
-          <button type="button" class="inspect" id="show-before">View all matches ↓</button>
+          <button type="button" class="inspect" id="show-before">View shortlist ↓</button>
         </div>
         <div class="stage">
           <h3><span>03</span>Supplier filter</h3>
@@ -204,7 +204,7 @@
         <div class="title-line"><h2 id="results-heading" aria-live="polite">Results</h2><span id="status-tag" hidden></span></div>
         <div class="views" role="group" aria-label="Result view" id="views" hidden>
           <button type="button" id="summary-view" aria-pressed="true">Match summary</button>
-          <button type="button" id="before-view" aria-pressed="false" hidden>All matches</button>
+          <button type="button" id="before-view" aria-pressed="false" hidden>Shortlist</button>
           <button type="button" id="excluded-view" aria-pressed="false" hidden>Excluded</button>
           <button type="button" id="all-view" aria-pressed="false">All columns</button>
         </div>
@@ -351,7 +351,7 @@
         const suggestions = first?.output.alternative_names || [];
         el('name-count').textContent = first ? suggestions.length + (suggestions.length === 1 ? ' suggestion' : ' suggestions') : 'Skipped';
         el('queries').textContent = [data.supplier_name,...suggestions].join('  ·  ');
-        el('before').textContent = review.length + ' found';
+        el('before').textContent = review.length + ' shortlisted';
         el('methods').textContent = ['EXACT','SUBSTRING','FUZZY']
           .map(m => review.filter(r => r.match_type === m).length + ' ' + m.toLowerCase()).join('  ·  ');
         el('after').textContent = second ? data.match_count + ' kept' : 'Skipped';
@@ -391,11 +391,11 @@
         el('excluded-view').hidden = !data.review.length;
         el('excluded-view').disabled = excluded <= 0;
         el('excluded-view').textContent = 'Excluded (' + excluded + ')';
-        el('before-view').textContent = 'All matches (' + data.review.length + ')';
+        el('before-view').textContent = 'Shortlist (' + data.review.length + ')';
         el('results-heading').textContent = assisted ? 'Engagements' : count ? count + (count === 1 ? ' candidate' : ' candidates') : 'Results';
         const descriptions = {
           MATCHED: '',
-          NO_MATCH: data.review.length ? 'All matches were excluded. No engagements remain for Linking.' : 'No matching engagement was found in this reference.',
+          NO_MATCH: data.review.length ? 'All shortlisted matches were excluded. No engagements remain for Linking.' : 'No matching engagement was found in this reference.',
           INVALID_NAME: 'No searchable name remains after cleaning.',
           SKIPPED: 'Finding skips blank names and the whole name Unknown.'
         };
