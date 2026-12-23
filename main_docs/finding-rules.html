@@ -81,7 +81,7 @@
             </details>
           </div>
           <div id="ranking-body" hidden>
-            <p class="mode-note">Both modes select up to <b>140</b> distinct IDs per incident. <b>Assisted Finding</b> ranks the original name and up to five suggestions together, then groups only the selected IDs for filtering. <b>Offline Finding</b> saves the selection directly.</p>
+            <p class="mode-note">Both modes select up to <b>140</b> distinct IDs per incident. <b>Assisted Finding</b> ranks the original name and up to four suggestions together, then groups only the selected IDs for filtering. <b>Offline Finding</b> saves the selection directly.</p>
             <table class="records prep-table rank-table">
               <caption>Example if both searches find the same 280 distinct IDs for one incident</caption>
               <thead><tr><th scope="col">Match</th><th scope="col">IDs</th><th scope="col">Assisted before filtering</th><th scope="col">Offline</th></tr></thead>
@@ -109,7 +109,7 @@
               </div>
               <div>
                 <h3>One decision per group</h3>
-                <p>The model returns one integer per group in <code>keep</code>, in input order. Every engagement in the group shares that decision.</p>
+                <p>The header appears once in <code>suppliers.columns</code>. Each entry in <code>suppliers.rows</code> contains a group number and name. The model returns one integer per row in <code>keep</code>, in the same order.</p>
                 <p><b class="flag keep">1</b> Keep plausible and uncertain matches.</p>
                 <p><b class="flag drop">0</b> Exclude only a clearly different supplier.</p>
               </div>

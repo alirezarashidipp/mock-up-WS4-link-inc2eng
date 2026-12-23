@@ -55,7 +55,7 @@ class AssistedFindingEvaluationTests(TestCase):
         payload = json.loads(request["messages"][1]["content"])
         self.requests.append(payload)
         if "suppliers" in payload:
-            keep = [int(group["THIRD_PARTY_NORMALISED_NAME"] != "BT South") for group in payload["suppliers"]]
+            keep = [int(name != "BT South") for _, name in payload["suppliers"]["rows"]]
             parsed = request["response_format"](keep=keep)
         else:
             names = ["British Telecom"] if payload["incident"]["classified_supplier_name"] == "BT" else []

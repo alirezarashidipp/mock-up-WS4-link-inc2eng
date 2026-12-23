@@ -124,7 +124,7 @@ class FindingTests(TestCase):
 
     def test_exact_matches_fill_the_limit_independently_for_each_incident(self):
         incidents = [("I1", "SUPPLIER", "Cisco"), ("I2", "SUPPLIER", "Cisco")]
-        engagements = [("F", "Syscom", "", ""), ("S", "Cisco UK", "", "")]
+        engagements = [("F", "Misco", "", ""), ("S", "Cisco UK", "", "")]
         exact_ids = [f"E{number}" for number in range(141)]
         engagements.extend((key, "Cisco", "", "") for key in exact_ids)
         rows = self.run_finding(incidents, engagements)
@@ -136,17 +136,17 @@ class FindingTests(TestCase):
 
     def test_remaining_places_go_to_the_highest_scoring_unique_engagements(self):
         engagements = [
-            ("F1", "Syscom", "", ""), ("F2", "mitco", "", ""),
-            ("F3", "mitco", "", ""), ("F1", "misco", "", "higher score"),
+            ("F1", "SouthPrint", "", ""), ("F2", "SouthPoint", "", ""),
+            ("F3", "SouthPoint", "", ""), ("F1", "NorthPoinx", "", "higher score"),
         ]
-        engagements.extend((f"S{number}", "Cisco UK", "", "") for number in range(137))
-        engagements.append(("E", "Cisco", "", "late exact"))
-        rows = self.run_finding([("I1", "SUPPLIER", "Cisco")], engagements)
+        engagements.extend((f"S{number}", "NorthPoint UK", "", "") for number in range(137))
+        engagements.append(("E", "NorthPoint", "", "late exact"))
+        rows = self.run_finding([("I1", "SUPPLIER", "NorthPoint")], engagements)
 
         expected_ids = ["E"] + [f"S{number}" for number in range(137)] + ["F1", "F2"]
         self.assertEqual([row["ENGAGEMENT_ID"] for row in rows], expected_ids)
         self.assertEqual(rows[-2][self.extra_field], "higher score")
-        self.assertEqual([float(row["fuzzy_similarity_pct"]) for row in rows[-2:]], [80, 60])
+        self.assertEqual([float(row["fuzzy_similarity_pct"]) for row in rows[-2:]], [90, 80])
 
     def test_short_substring_requires_a_whole_word_in_the_matching_field(self):
         incidents = [("I1", "SUPPLIER", "ICE"), ("I2", "SUPPLIER", "INE")]
@@ -184,15 +184,16 @@ class FindingTests(TestCase):
             ("I3", "03", "SUBSTRING"), ("I4", "04", "SUBSTRING"),
         ])
 
-    def test_fuzzy_accepts_fifty_percent_and_rejects_lower_scores(self):
-        rows = self.run_finding([("I1", "SUPPLIER", "Cisco")], [
-            ("01", "mitco", "", ""),   # 60%
-            ("02", "Syscom", "", ""),  # 50%
-            ("03", "Ricoh", "", ""),   # 40%
+    def test_fuzzy_accepts_seventy_percent_and_rejects_lower_scores(self):
+        rows = self.run_finding([("I1", "SUPPLIER", "NorthPoint")], [
+            ("01", "SouthPrint", "", ""),   # 70%
+            ("02", "SouthPlaint", "", ""),  # 63.64%
+            ("03", "NorthPo", "", ""),      # 70% at the length cutoff
+            ("04", "SouthPoint", "", ""),   # 80%
         ])
         self.assertEqual([(row["found_name_in_source"], row["match_type"], float(row["fuzzy_similarity_pct"]))
                           for row in rows], [
-            ("mitco", "FUZZY", 60), ("Syscom", "FUZZY", 50),
+            ("SouthPoint", "FUZZY", 80), ("SouthPrint", "FUZZY", 70), ("NorthPo", "FUZZY", 70),
         ])
 
     def test_fuzzy_score_comes_from_the_first_passing_span_of_the_retained_field(self):

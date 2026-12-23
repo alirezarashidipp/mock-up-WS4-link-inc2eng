@@ -15,7 +15,7 @@
   ]);
   const separators = /[;,:؛،()[\]{}\-–—_/\\|"“”]/gu;
   const whitespace = /[\p{White_Space}\u001c-\u001f]+/u;
-  const fuzzyThreshold = 0.50;
+  const fuzzyThreshold = 0.70;
 
   function cleanName(value) {
     const tokens = String(value ?? '').toLowerCase().replaceAll('.', '')

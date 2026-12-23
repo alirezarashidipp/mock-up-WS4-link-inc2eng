@@ -128,10 +128,10 @@ class PlaygroundSearchTests(TestCase):
         self.assertEqual(expansion["output"], {"alternative_names": ["British Telecom"]})
         self.assertEqual(filtering["input"]["incident"], expansion["input"]["incident"])
         self.assertEqual(set(filtering["input"]), {"incident", "suppliers"})
-        self.assertEqual(filtering["input"]["suppliers"], [
-            {"supplier_number": 1, "THIRD_PARTY_NORMALISED_NAME": "British Telecom"},
-            {"supplier_number": 2, "THIRD_PARTY_NORMALISED_NAME": "BT Dental"},
-        ])
+        self.assertEqual(filtering["input"]["suppliers"], {
+            "columns": ["supplier_number", "THIRD_PARTY_NORMALISED_NAME"],
+            "rows": [[1, "British Telecom"], [2, "BT Dental"]],
+        })
         self.assertEqual(filtering["output"], {"keep": [1, 0]})
         review = result["review"]
         self.assertEqual(set(review[0]), set(REVIEW_HEADERS))
@@ -147,7 +147,7 @@ class PlaygroundSearchTests(TestCase):
         expansion, filtering = result["calls"]
         self.assertIn("alternative_names", expansion["output"])
         self.assertEqual(filtering["input"]["incident"], expansion["input"]["incident"])
-        self.assertEqual(len(filtering["input"]["suppliers"]), 5)
+        self.assertEqual(len(filtering["input"]["suppliers"]["rows"]), 5)
         decisions = [row["filter_decision"] for row in result["review"]]
         self.assertEqual(len(decisions), 140)
         self.assertEqual(decisions.count("EXCLUDED"), 70)

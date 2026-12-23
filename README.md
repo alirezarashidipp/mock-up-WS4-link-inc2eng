@@ -22,7 +22,7 @@ Put the two UTF-8 CSVs in `data/input/`. Include the service and incident eviden
 | `CLASSIFIED_INCIDENTS.csv` | `class`, `classified_supplier_name`. Include `incident_id` for Linking. |
 | `ENG_ALL.csv` | `ENGAGEMENT_ID`, `THIRD_PARTY_NORMALISED_NAME` |
 
-Choose one Finding mode. Both select up to 140 unique engagement IDs per incident. Assisted Finding ranks the cleaned original and up to five suggestions together before grouping suppliers for the second model request. It does not replace excluded IDs with lower-ranked matches.
+Both Finding modes select up to 140 unique engagement IDs per incident. Fuzzy matching requires at least five characters and 70% similarity. Assisted Finding searches the cleaned original and up to four suggestions together. The second model request sends one supplier table with a single header and one row per distinct group. Excluded IDs leave the shortlist without replacement.
 
 | Task | PowerShell command | Provider |
 | --- | --- | --- |

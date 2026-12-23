@@ -19,17 +19,18 @@ expansion_prompt: |-
   Use the incident to check each suggestion, including the examples above.
   A similar name or service alone is not enough.
 
-  Return 0 to 5 distinct names in alternative_names, most useful first.
+  Return 0 to 4 distinct names in alternative_names, most useful first.
   Include useful abbreviations, full names or corrected spellings.
   Skip the original name and changes to punctuation, spacing or legal endings alone.
   If only one name is reliable, return one. If none are reliable, return an empty list.
-  Never add names just to reach five.
+  Never add names just to reach the limit.
 
 filter_prompt: |-
   A supplier is the company that provides the product or service involved in an incident.
 
-  You are given an incident and a list of suppliers.
-  Each supplier has a number, an original name and a normalised name.
+  You are given an incident and a table of suppliers.
+  suppliers.columns lists the fields once, in the order used by every row.
+  Each entry in suppliers.rows contains a group number followed by its supplier name fields.
 
   Identify which suppliers could be the company referred to by classified_supplier_name.
   Use the incident description, product or service and root cause to understand
@@ -44,5 +45,6 @@ filter_prompt: |-
   0 = The supplier is clearly a different company.
   If unsure, choose 1.
 
-  Return one decision per supplier in the original order.
+  Return exactly one decision per entry in suppliers.rows, in row order.
+  The header in suppliers.columns does not receive a decision.
   Return only the keep list without explanations.

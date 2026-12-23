@@ -3,7 +3,7 @@ from fuzzy_match.algorithims import levenshtein
 
 MAX_SHORT_NAME_LENGTH = 4
 MIN_FUZZY_LENGTH = 5
-MIN_FUZZY_SIMILARITY = 0.50
+MIN_FUZZY_SIMILARITY = 0.70
 
 
 def first_fuzzy_similarity_pct(query, value):

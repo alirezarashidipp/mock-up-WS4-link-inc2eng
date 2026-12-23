@@ -174,8 +174,8 @@
     </section>
     <section>
       <h2>Which fuzzy score wins?</h2>
-      <p>For queries of five or more characters, Finding uses Levenshtein similarity to check consecutive words. The first span scoring at least 50% supplies the field’s score. For <code>Cisco</code> against <code>Syscom misco</code>, the search stops at <code>Syscom</code> (50%).</p>
-      <p>Now put <code>Syscom</code> and <code>misco</code> on separate rows with the same engagement ID. Finding compares the two recorded scores and keeps the row with <code>misco</code> (80%). A lower threshold can admit unrelated names, while a higher one can miss genuine spelling variants.</p>
+      <p>For queries of five or more characters, Finding uses Levenshtein similarity to check consecutive words. The first span scoring at least 70% supplies the field’s score. For <code>NorthPoint</code> against <code>SouthPrint NorthPoinx</code>, the search stops at <code>SouthPrint</code> (70%).</p>
+      <p>Now put <code>SouthPrint</code> and <code>NorthPoinx</code> on separate rows with the same engagement ID. Finding compares the two recorded scores and keeps the row with <code>NorthPoinx</code> (90%). A lower threshold can admit unrelated names, while a higher one can miss genuine spelling variants.</p>
     </section>
     <section>
       <h2>Which 140 engagements reach the shortlist?</h2>

@@ -58,10 +58,8 @@ class FindingLLMIntegrationTests(TestCase):
         payload = json.loads(request["messages"][1]["content"])
         self.requests.append(payload)
         if "suppliers" in payload:
-            keep = [
-                0 if supplier.get("THIRD_PARTY_NORMALISED_NAME") in self.exclude else 1
-                for supplier in payload["suppliers"]
-            ]
+            table = payload["suppliers"]
+            keep = [int(row[1] not in self.exclude) for row in table["rows"]]
             parsed = request["response_format"](keep=keep)
         else:
             parsed = request["response_format"](alternative_names=self.alternatives)
@@ -97,9 +95,10 @@ class FindingLLMIntegrationTests(TestCase):
         }})
         self.assertEqual(filtering, {
             "incident": expansion["incident"],
-            "suppliers": [
-                {"supplier_number": 1, "THIRD_PARTY_NORMALISED_NAME": "British Telecom"},
-            ],
+            "suppliers": {
+                "columns": ["supplier_number", "THIRD_PARTY_NORMALISED_NAME"],
+                "rows": [[1, "British Telecom"]],
+            },
         })
         candidate, = read_csv(self.output)
         self.assertEqual(candidate["classified_supplier_name"], "B.T.")
@@ -134,11 +133,10 @@ class FindingLLMIntegrationTests(TestCase):
         }})
         self.assertEqual(filtering["incident"], expansion["incident"])
         suppliers = filtering["suppliers"]
-        self.assertEqual(len(suppliers), 4)
-        self.assertEqual({s["supplier_number"] for s in suppliers}, {1, 2, 3, 4})
-        self.assertEqual({s["THIRD_PARTY_NORMALISED_NAME"] for s in suppliers}, {r[2] for r in engagements})
-        for supplier in suppliers:
-            self.assertEqual(set(supplier), {"supplier_number", "THIRD_PARTY_NORMALISED_NAME"})
+        self.assertEqual(suppliers["columns"], ["supplier_number", "THIRD_PARTY_NORMALISED_NAME"])
+        self.assertEqual(suppliers["rows"], [
+            [1, "NDS"], [2, "Northstar Data Systems"], [3, "NDS UK Branch"], [4, "NDS Dental Supplies"],
+        ])
 
         self.assertCountEqual([[r[h] for h in ENGAGEMENT_HEADERS] for r in rows], engagements[:4])
         for row in rows:
@@ -179,7 +177,9 @@ class FindingLLMIntegrationTests(TestCase):
         ])
         self.assertEqual(len(self.requests), 4)
         for request in self.requests[1::2]:
-            self.assertEqual([s["THIRD_PARTY_NORMALISED_NAME"] for s in request["suppliers"]], names[:140])
+            self.assertEqual(json.dumps(request).count('"THIRD_PARTY_NORMALISED_NAME"'), 1)
+            self.assertEqual(json.dumps(request).count('"supplier_number"'), 1)
+            self.assertEqual(request["suppliers"]["rows"], [[i, name] for i, name in enumerate(names[:140], 1)])
         expected = [str(i) for i in range(2, 140) if i != 70]
         for incident in ("001", "002"):
             self.assertEqual([r["ENGAGEMENT_ID"] for r in rows if r["incident_id"] == incident], expected)
@@ -196,7 +196,7 @@ class FindingLLMIntegrationTests(TestCase):
         self.assertEqual([row["ENGAGEMENT_ID"] for row in rows], [f"B{i}" for i in range(140)])
         self.assertEqual([row["query_source"] for row in read_csv(self.review)], ["SUGGESTED"] * 140)
         self.connect.assert_called_once()
-        self.assertEqual(len(self.requests[1]["suppliers"]), 1)
+        self.assertEqual(len(self.requests[1]["suppliers"]["rows"]), 1)
 
     def test_empty_expansion_searches_only_the_cleaned_original_name(self):
         rows = self.run_finding("B.T.", [
@@ -205,7 +205,7 @@ class FindingLLMIntegrationTests(TestCase):
         ])
         self.assertEqual([r["ENGAGEMENT_ID"] for r in rows], ["E1"])
         self.assertEqual(rows[0]["standardised_supplier_name"], "bt")
-        self.assertEqual(len(self.requests[1]["suppliers"]), 1)
+        self.assertEqual(len(self.requests[1]["suppliers"]["rows"]), 1)
 
     def test_equal_matches_keep_source_order_across_search_names_after_deduplication(self):
         self.alternatives = ["Quorum"]
@@ -236,9 +236,10 @@ class FindingLLMIntegrationTests(TestCase):
             ["B", "IBM", "IBM London", "Duplicate ID"],
         ])
         finding.main(self.root, self.output, config, use_llm=True)
-        self.assertEqual(self.requests[1]["suppliers"], [
-            {"supplier_number": 1, "alias": "IBM", "business_name": "IBM Ltd"},
-        ])
+        self.assertEqual(self.requests[1]["suppliers"], {
+            "columns": ["supplier_number", "alias", "business_name"],
+            "rows": [[1, "IBM", "IBM Ltd"]],
+        })
         rows = read_csv(self.output)
         self.assertEqual([r["matched_supplier_column"] for r in rows], ["alias", "alias"])
         self.assertEqual([r["business_name"] for r in rows], ["IBM Ltd", " ibm  LTD "])
@@ -254,8 +255,9 @@ class FindingLLMIntegrationTests(TestCase):
             self.assertCountEqual(descriptions, ["London circuit failed.", "Paris server failed."])
 
     def test_excluding_every_group_keeps_one_no_match_row(self):
-        self.exclude = {"Syscom"}
-        rows = self.run_finding("Cisco", [["01", "Syscom", "Syscom", "Other supplier"]])
+        self.exclude = {"Misco"}
+        rows = self.run_finding("Cisco", [["01", "Misco", "Misco", "Other supplier"]])
+        self.assertEqual(read_csv(self.review)[0]["filter_decision"], "EXCLUDED")
         row, = rows
         self.assertEqual(row["finding_status"], "NO_MATCH")
         self.assertEqual(row["incident_id"], "001")
@@ -279,13 +281,26 @@ class FindingLLMIntegrationTests(TestCase):
         self.assertEqual([r["filter_decision"] for r in read_csv(self.review)], ["INVALID_NAME"])
         self.connect.assert_not_called()
 
-    def test_only_five_distinct_usable_suggestions_are_searched(self):
+    def test_only_four_distinct_usable_suggestions_are_searched_alongside_the_original(self):
         self.alternatives = ["", "Unknown", "Solutions Ltd", "I.B.M.", "X B Corp", "XB", "CD", "EF", "GH", "JK", "ZZ"]
         names = ["IBM", "XB", "CD", "EF", "GH", "JK", "ZZ"]
         rows = self.run_finding("IBM", [[name, "", name, ""] for name in names])
-        self.assertEqual([r["ENGAGEMENT_ID"] for r in rows], names[:-1])
+        self.assertEqual([r["ENGAGEMENT_ID"] for r in rows], ["IBM", "XB", "CD", "EF", "GH"])
+        prompt = self.parse.call_args_list[0].kwargs["messages"][0]["content"]
+        self.assertIn("0 to 4 distinct names", prompt)
         self.assertEqual(read_csv(self.review)[0]["alternative_names"].splitlines(),
-                         ["x b", "cd", "ef", "gh", "jk"])
+                         ["x b", "cd", "ef", "gh"])
+
+    def test_only_fuzzy_scores_of_at_least_seventy_percent_reach_the_supplier_filter(self):
+        self.alternatives = ["NorthPoint"]
+        rows = self.run_finding("Cisco", [
+            ["01", "", "Syscom", "50%"],
+            ["02", "", "mitco", "60%"],
+            ["03", "", "SouthPrint", "70%"],
+            ["04", "", "misco", "80%"],
+        ])
+        self.assertEqual(self.requests[1]["suppliers"]["rows"], [[1, "misco"], [2, "SouthPrint"]])
+        self.assertEqual([r["ENGAGEMENT_ID"] for r in rows], ["04", "03"])
 
     def test_invalid_or_incomplete_keep_decisions_do_not_replace_prior_files(self):
         self.output.write_bytes(b"previous candidates")
@@ -330,7 +345,7 @@ class FindingLLMIntegrationTests(TestCase):
         kept = [[f"R{i:03}", "Northstar", "Northstar Data Systems", "WAN"] for i in range(70)]
         removed = [[f"X{i:03}", "Dental", "NDS Dental Supplies", "Supplies"] for i in range(180)]
         rows = self.run_finding("NDS", removed + kept)
-        self.assertEqual(len(self.requests[1]["suppliers"]), 2)
+        self.assertEqual(len(self.requests[1]["suppliers"]["rows"]), 2)
         self.assertEqual([r["ENGAGEMENT_ID"] for r in read_csv(self.review)],
                          [r[0] for r in kept + removed[:70]])
         self.assertEqual([r["ENGAGEMENT_ID"] for r in rows], [r[0] for r in kept])

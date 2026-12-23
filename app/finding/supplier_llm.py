@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, field_validator
 from .clean_names import clean_name
 
 
-MAX_ALTERNATIVES = 5
+MAX_ALTERNATIVES = 4
 
 
 class NameExpansion(BaseModel):
@@ -79,7 +79,9 @@ def group_suppliers(candidates, search_columns):
 def excluded_suppliers(request, prompt, context, groups):
     if not groups:
         return set()
-    payload = {"incident": context, "suppliers": groups}
+    columns = list(groups[0])
+    rows = [[group[column] for column in columns] for group in groups]
+    payload = {"incident": context, "suppliers": {"columns": columns, "rows": rows}}
     response = request(payload, prompt, SupplierFilter)
     if len(response.keep) != len(groups):
         raise ValueError(f"Expected {len(groups)} keep decisions, received {len(response.keep)}.")

@@ -7,7 +7,7 @@
   const menu = [...document.querySelectorAll('.guide-menu a')];
   const chapters = [
     { id: 'assisted', label: 'Assisted Finding · Model call 1', title: 'Which names should we search?',
-      summary: 'Run python finding.py --llm to search the original name plus up to five other names for the same supplier. The model can return fewer names or none.' },
+      summary: 'Run python finding.py --llm to search the original name plus up to four other names for the same supplier. The model can return fewer names or none.' },
     { id: 'prepare', label: 'Input preparation', title: 'Prepare the supplier name.',
       summary: 'Clean the incident name, any suggestions and the normalised supplier name in the register the same way. Compare each search term separately.' },
     { id: 'exact', label: 'Match priority 1', title: 'Do the full names agree?',
@@ -43,7 +43,7 @@
       ['One edit', 'Cisco', 'misco'],
       ['Two edits', 'Cisco', 'mitco'],
       ['Adjacent words', 'Cisco', 'mis co service'],
-      ['Exactly 50%', 'Cisco', 'Syscom'],
+      ['Exactly ' + thresholdLabel, 'NorthPoint', 'SouthPrint'],
       ['Below threshold', 'Cisco', 'Ricoh'],
     ],
   };

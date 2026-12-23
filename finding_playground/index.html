@@ -344,7 +344,7 @@
       function drawTrace(data) {
         const [first, second] = data.calls;
         const review = data.review;
-        const groups = second?.input.suppliers || [];
+        const groups = second?.input.suppliers.rows || [];
         el('trace').hidden = false;
         el('run-type').textContent = data.mode === 'sample' ? 'BT example · Simulated replies · No live requests' :
           'Live search · ' + data.calls.length + (data.calls.length === 1 ? ' call' : ' calls');
@@ -363,9 +363,9 @@
         el('group-details').hidden = !second;
         el('group-details').open = !!second && groups.length <= 6;
         if (!second) return;
-        const fields = Object.keys(groups[0]).filter(k => k !== 'supplier_number');
-        const rows = groups.map((g,i) => [g.supplier_number, ...fields.map(f => g[f]),
-          review.filter(r => r.supplier_number === g.supplier_number).length,
+        const fields = second.input.suppliers.columns.slice(1);
+        const rows = groups.map(([number, ...names], i) => [number, ...names,
+          review.filter(r => r.supplier_number === number).length,
           second.output.keep[i], second.output.keep[i] ? 'KEPT' : 'EXCLUDED']);
         const labels = ['Group', ...fields, 'Engagements', 'Keep', 'Decision'];
         renderRows('group-columns','group-rows',labels,rows,labels.length - 1);

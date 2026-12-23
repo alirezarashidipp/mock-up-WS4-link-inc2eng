@@ -65,7 +65,7 @@ class FindingResumeTests(TestCase):
         if stage == "expand":
             parsed = schema(alternative_names=self.alternatives)
         else:
-            keep = [int(group["THIRD_PARTY_NORMALISED_NAME"] != "BT Dental") for group in payload["suppliers"]]
+            keep = [int(name != "BT Dental") for _, name in payload["suppliers"]["rows"]]
             parsed = schema(keep=keep)
         message = SimpleNamespace(refusal=None, parsed=parsed)
         return SimpleNamespace(choices=[SimpleNamespace(message=message)])

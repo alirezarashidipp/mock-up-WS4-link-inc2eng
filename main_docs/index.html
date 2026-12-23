@@ -60,7 +60,7 @@
           <dl class="bt-fields" id="flow-fields"></dl>
           <p class="bt-caption">Simulated reply</p>
           <pre id="expansion-answer"></pre>
-          <p>Finding saves the raw suggestions and cleaned search list in <code>supplier_name_expansion.csv</code>. The cleaned original always stays in the search.</p>
+          <p>Finding saves the raw suggestions and cleaned search list in <code>supplier_name_expansion.csv</code>. It searches the cleaned original plus up to four suggestions.</p>
         </section>
         <section class="bt-step" id="search-step" hidden>
           <p class="eyebrow">Finding · Local search</p>
@@ -68,7 +68,7 @@
           <p>Compare each cleaned query with the cleaned value of <code>THIRD_PARTY_NORMALISED_NAME</code> in <code>ENG_ALL.csv</code>. Finding searches only this column.</p>
           <div class="bt-queries"><code>bt</code><code>british telecom</code><code>british telecommunications</code></div>
           <div class="bt-match-counts"><div><b>55</b> Exact</div><div><b>85</b> Substring</div><div><b>0</b> Fuzzy</div></div>
-          <p>Keep the strongest match per engagement ID. Rank all queries together by the three methods above. Higher fuzzy scores win. Ties keep first-match order.</p>
+          <p>Keep the strongest match per engagement ID. Rank all queries together by the three methods above. Fuzzy matches need at least 70% similarity. Higher scores win. Ties keep first-match order.</p>
           <p>Both modes select up to <b>140</b> distinct IDs per incident. Assisted Finding groups the names and saves the shortlist with <code>PENDING</code> decisions before call 2.</p>
           <a href="finding-rules.html#ranking">Explore the selection rules →</a>
         </section>
@@ -84,7 +84,7 @@
           </div>
           <div class="bt-response"><code id="keep-answer"></code><button type="button" id="flow-reset">Reset example</button></div>
           <details><summary>Inspect the second request</summary>
-            <p>The model receives the same four incident fields as in the first request, plus each distinct normalised name from the selected IDs. It checks each numbered group independently, without seeing the list of suggested names.</p>
+            <p>The model receives the same four incident fields as in the first request. The supplier table lists its columns once and sends one row per distinct normalised name. Each row receives one decision.</p>
             <p>Each engagement carries a local <code>supplier_number</code>. Python applies the group’s decision to every matching row, changing <code>PENDING</code> to <code>KEPT</code> or <code>EXCLUDED</code>. Excluded IDs leave the list without replacement.</p>
             <pre id="filter-request"></pre>
           </details>
@@ -289,12 +289,12 @@
   </main>
   <dialog id="rules-dialog" aria-labelledby="rules-title">
     <div class="dialog-head"><div><p class="eyebrow">Name matching</p><h2 id="rules-title">Finding rules</h2></div><button class="close" id="rules-close" type="button" aria-label="Close finding rules">×</button></div>
-    <p class="note">Measure each cleaned search name without spaces. Assisted Finding searches the original and up to five suggestions.</p>
+    <p class="note">Measure each cleaned search name without spaces. Assisted Finding searches the original and up to four suggestions.</p>
     <table class="records rule-table"><thead><tr><th scope="col">Match</th><th scope="col">Length</th><th scope="col">Rule</th><th scope="col">Example</th></tr></thead><tbody>
       <tr><th scope="row">EXACT</th><td>1+</td><td>Same full name, ignoring spaces</td><td>Cisco = CISCO</td></tr>
       <tr><th scope="row">SUBSTRING</th><td>1–4</td><td>Whole word only</td><td>IBM → IBM Cloud ✓<br>IBM → ibmotor ✗</td></tr>
       <tr><th scope="row">SUBSTRING</th><td>5+</td><td>Anywhere, ignoring spaces</td><td>Cisco → Fran<mark>cisco</mark></td></tr>
-      <tr><th scope="row">FUZZY</th><td>5+</td><td>Levenshtein ≥ 50% on one or more adjacent words</td><td>Cisco → misco (80%)</td></tr>
+      <tr><th scope="row">FUZZY</th><td>5+</td><td>Levenshtein ≥ 70% on one or more adjacent words</td><td>Cisco → misco (80%)</td></tr>
     </tbody></table>
     <p class="note footnote">Each engagement ID contributes its strongest match. Rank EXACT first, then SUBSTRING and then FUZZY by descending score. Equally ranked IDs keep their first-match order. Both modes select up to 140 IDs per incident. Assisted Finding filters those IDs without replacing excluded matches.</p>
     <p class="finding-guide-access"><a href="finding-rules.html#ranking">Explore candidate ranking →</a></p>

@@ -122,7 +122,7 @@ def sample_search():
     def respond(payload, schema):
         if "suppliers" not in payload:
             return schema(alternative_names=["British Telecom", "British Telecommunications"])
-        keep = [int(group[field] not in ("BT Dental", "BT Travel")) for group in payload["suppliers"]]
+        keep = [int(name not in ("BT Dental", "BT Travel")) for _, name in payload["suppliers"]["rows"]]
         return schema(keep=keep)
 
     result = search_supplier("BT", stream, "BT sample.csv", use_llm=True, context=context, responder=respond)

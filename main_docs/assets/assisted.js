@@ -50,9 +50,10 @@
   }, null, 2);
   el('filter-request').textContent = JSON.stringify({
     incident,
-    suppliers: groups.map(([name], i) => ({
-      supplier_number: i + 1, THIRD_PARTY_NORMALISED_NAME: name
-    }))
+    suppliers: {
+      columns: ['supplier_number', 'THIRD_PARTY_NORMALISED_NAME'],
+      rows: groups.map(([name], i) => [i + 1, name])
+    }
   }, null, 2);
 
   const rows = [];

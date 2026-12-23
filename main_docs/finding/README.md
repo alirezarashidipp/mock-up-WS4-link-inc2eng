@@ -86,7 +86,7 @@ For each available field in YAML order, Finding tries the methods below in order
 | 1 | `EXACT` | 1+ | The entire cleaned field equals the query after removing spaces. | `PINGidentity` matches `Ping Identity`. |
 | 2 | `SUBSTRING` | 1–4 | A whole word in the cleaned field equals the query. | `ICE` matches `ICE Data Services` and skips `Office Supplies`. `INE` matches `UK-INE` and skips `Online`. |
 | 2 | `SUBSTRING` | 5+ | The query occurs anywhere in the compact field, including across word boundaries. | `northstar` matches `North Star UK`. |
-| 3 | `FUZZY` | 5+ | One or more consecutive cleaned words reach at least 50% Levenshtein similarity. | `Microsfot` matches `Microsoft Ltd` at 77.78%. |
+| 3 | `FUZZY` | 5+ | One or more consecutive cleaned words reach at least 70% Levenshtein similarity. | `Microsfot` matches `Microsoft Ltd` at 77.78%. |
 
 Under the current mapping, an incident naming `AXA` matches `THIRD_PARTY_NORMALISED_NAME = AXA UK` by `SUBSTRING`. A separate `THIRD_PARTY_NAME = AXA` on that record has no effect. `BT` in `btartbox` and `XY` in `XYartbox` both fail the whole-word test. `IBM` against `IBN` is too short for fuzzy matching.
 
@@ -94,7 +94,7 @@ Under the current mapping, an incident naming `AXA` matches `THIRD_PARTY_NORMALI
 
 `fuzzy-match==0.0.1` computes `1 - edit_distance / max(query_length, candidate_length)`. Insertion, deletion and substitution each cost one. Swapping adjacent letters can cost two edits. Finding joins contiguous words without spaces, skipping lengths that cannot meet the threshold. It records the **first qualifying span** in that field, rounded to two decimal places as a percentage.
 
-For `Cisco` against `Syscom misco`, the first word scores 50% and ends the search in that field. The second word alone would score 80%. `Ricoh` alone scores 40% and fails. The threshold can admit unrelated suppliers and miss spelling variants. Use a representative reviewed dataset to measure the effect. [Explore 12 matching examples](matching.html)
+For `Cisco` against `Syscom misco`, the first word scores 50% and fails. Finding continues and accepts `misco` at 80%. For `NorthPoint` against `SouthPrint NorthPoinx`, the first word scores exactly 70% and passes. Finding stops there even though the next word would score 90%. [Explore 12 matching examples](matching.html)
 
 ## Candidate deduplication
 
@@ -119,11 +119,22 @@ Configure [OpenAI or Azure OpenAI](../../.env.example) in the project-root `.env
 
 Missing optional columns are sent as `null`. Skipped incidents, empty cleaned names and a register with no searchable name require no request.
 
-1. **Expand the supplier name.** The first call suggests other names for the same company. Finding always searches the cleaned original and adds up to five usable suggestions. It cleans suggestions, skips empty names and `Unknown`, and removes duplicates after stripping spaces. For `B.T.`, a suggestion of `British Telecom` adds `british telecom` alongside `bt`. For `Vendor G.C.P.`, the offline query `gcp` finds `GCP Support`. A suggestion of `Google` can also retrieve `Google LLC`.
+1. **Expand the supplier name.** The first call requests zero to four alternatives. Finding searches the cleaned original plus up to four usable suggestions, for a maximum of five search terms. It cleans suggestions, skips empty names and `Unknown`, and removes duplicates after stripping spaces. For `B.T.`, a suggestion of `British Telecom` adds `british telecom` alongside `bt`. For `Vendor G.C.P.`, the offline query `gcp` finds `GCP Support`. A suggestion of `Google` can also retrieve `Google LLC`.
 2. **Search locally.** Finding ranks matches from all names together. The first 140 distinct engagement IDs form a single shortlist. A stronger suggested-name match can outrank a weaker original-name match. The cleaned original always remains in `standardised_supplier_name`.
 3. **Check supplier identity.** If the shortlist contains candidates, Finding groups them by the combination of configured source name fields. It ignores case and collapses whitespace. One request sends all groups in first-appearance order with a local `supplier_number` and the first spelling of each group’s fields. The model sees the incident context and these groups. It receives no list of suggestions from the first call. A difference in service alone cannot exclude the supplier. Linking evaluates the service scope later.
 
-The filter returns one integer per group in input order. A `1` keeps a plausible or uncertain match. A `0` excludes a clearly different supplier. For example, `{"keep":[1,1,0,1,0]}` removes groups 3 and 5. A failed request, an invalid value or a decision count different from the group count stops the run.
+Call 2 sends the same four incident fields and a `suppliers` table. The header appears once. Each row follows that column order. With the current configuration the table looks like this.
+
+```json
+{
+  "suppliers": {
+    "columns": ["supplier_number", "THIRD_PARTY_NORMALISED_NAME"],
+    "rows": [[1, "BT"], [2, "British Telecom"], [3, "BT Dental"]]
+  }
+}
+```
+
+The filter returns one integer per data row in input order. A `1` keeps a plausible or uncertain match. A `0` excludes a clearly different supplier. For example, `{"keep":[1,1,0]}` removes every engagement in group 3. A failed request, an invalid value or a decision count different from the row count stops the run.
 
 **One decision applies to the whole group**, including matches from the original query. Excluding a group with 40 IDs removes all 40. If the filter removes 30 of 140 engagements, 110 remain. Finding never pulls in lower-ranked IDs to replace exclusions. If all groups are excluded, the incident receives one `NO_MATCH` row. Try changing the group decisions in the [simulated BT case](../index.html#assisted).
 
