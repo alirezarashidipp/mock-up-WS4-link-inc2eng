@@ -466,10 +466,10 @@ class LinkingTests(TestCase):
             ["002", "SUPPLIER", "Microsoft", ""], ["003", "SUPPLIER", "Solutions Ltd", ""],
         ])
         write_csv(input_dir / "ENG_ALL.csv", [
-            ["ENGAGEMENT_ID", "THIRD_PARTY_NAME", "finding_status", "CONTRACT_ID",
+            ["ENGAGEMENT_ID", "THIRD_PARTY_NAME", "THIRD_PARTY_NORMALISED_NAME", "finding_status", "CONTRACT_ID",
              "CONSUMING_BGI_DISTINCT_L1_NAME_LIST_TEXT", "MANAGING_BGI_L3_NAME", "CONSUMING_LEGAL_ENTITY_CODE_LIST",
              "MANAGING_BGI_L3_ID"],
-            ["01", "Microsift", "source value", "0007", "Retail;Operations", "Network Services", "LE01, LE02", "BGI-03"],
+            ["01", "Microsoft", "Microsift", "source value", "0007", "Retail;Operations", "Network Services", "LE01, LE02", "BGI-03"],
         ])
         finding.main(input_dir, self.input)
         headers, *source = read_csv(self.input)
@@ -495,6 +495,7 @@ class LinkingTests(TestCase):
         self.assertEqual(len(table["rows"]), 1)
         sent = dict(zip(table["columns"], table["rows"][0]))
         self.assertEqual(sent["ENGAGEMENT_ID"], "01")
+        self.assertEqual(sent["THIRD_PARTY_NAME"], "Microsoft")
         self.assertNotIn("fuzzy_similarity_pct", sent)
         self.assertEqual(sent["CONTRACT_ID"], "0007")
         self.assertEqual(sent["CONSUMING_BGI_DISTINCT_L1_NAME_LIST_TEXT"], "Retail;Operations")

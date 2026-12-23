@@ -16,7 +16,7 @@ if __name__ == "__main__":
     sys.path.insert(0, str(PLAYGROUND_DIR.parent))
 
 import finding
-from finding_playground.search import search_supplier
+from finding_playground.search import sample_search, search_supplier
 
 APP_ID = "ws4-finding-evaluator"
 
@@ -75,10 +75,68 @@ class PlaygroundHandler(BaseHTTPRequestHandler):
             path = default_reference(self.server.reference_path)
             self.reply(200, {"app": APP_ID, "available": path.is_file(), "filename": path.name,
                              "location": reference_label(path)})
+        elif self.path == "/api/example":
+            try:
+                self.reply(200, sample_search())
+            except Exception:
+                self.reply(500, {"error": "The local example could not run. Check the Finding configuration."})
         elif self.path == "/favicon.ico":
             self.reply(204)
         else:
             self.reply(404, {"error": "Page not found."})
+
+    def read_body(self):
+        length = self.headers.get("Content-Length", "")
+        if self.headers.get("Transfer-Encoding") or not length.isdecimal():
+            raise ValueError("The request must have a known size.")
+        size = int(length)
+        data = self.rfile.read(size)
+        if len(data) != size:
+            raise ValueError("The upload was interrupted.")
+        return data.decode("utf-8-sig")
+
+    def search_request(self):
+        if self.headers.get_content_type() == "application/json":
+            data = json.loads(self.read_body())
+            if not isinstance(data, dict):
+                raise ValueError("Send a JSON object for the search.")
+        else:
+            # Existing clients send a supplier header and an optional raw CSV body.
+            name = self.headers.get("X-Supplier-Name")
+            if name is None:
+                raise ValueError("Enter a supplier name.")
+            data = {"supplier_name": unquote(name, errors="strict")}
+            filename = self.headers.get("X-Reference-Name")
+            if filename is not None:
+                data["reference_name"] = unquote(filename, errors="strict")
+                data["reference_csv"] = self.read_body()
+
+        mode = data.get("mode", "offline")
+        if mode not in ("offline", "llm"):
+            raise ValueError("Choose offline or llm mode.")
+        supplier = data.get("supplier_name")
+        if not isinstance(supplier, str):
+            raise ValueError("Enter a supplier name as text.")
+        context = data.get("context", {})
+        if not isinstance(context, dict) or any(value is not None and not isinstance(value, str)
+                                                for value in context.values()):
+            raise ValueError("Provide incident context as an object with text fields.")
+
+        if "reference_csv" in data or "reference_name" in data:
+            filename = data.get("reference_name")
+            text = data.get("reference_csv")
+            if not isinstance(filename, str) or not isinstance(text, str) or Path(filename).suffix.lower() != ".csv":
+                raise ValueError("Provide a CSV filename and its contents together.")
+            # Only the uploaded contents are searched. The filename is a display label.
+            source = io.StringIO(text.removeprefix("\ufeff"), newline="")
+            label = Path(filename).name
+        else:
+            path = default_reference(self.server.reference_path)
+            if not path.is_file():
+                raise ValueError(f"Cannot find {reference_label(path)}. Check the file location and press Enter again.")
+            source = path.open(encoding="utf-8-sig", newline="")
+            label = path.name
+        return supplier, context, mode == "llm", source, label
 
     def do_POST(self):
         if not self.local_request():
@@ -86,44 +144,38 @@ class PlaygroundHandler(BaseHTTPRequestHandler):
         if self.path != "/api/search":
             self.reply(404, {"error": "Page not found."})
             return
+        use_llm = False
         try:
-            raw_name = self.headers.get("X-Supplier-Name")
-            if raw_name is None:
-                raise ValueError("Enter a supplier name.")
-            supplier = unquote(raw_name, errors="strict")
-            filename = self.headers.get("X-Reference-Name")
-            if filename is None:
-                path = default_reference(self.server.reference_path)
-                if not path.is_file():
-                    raise ValueError(f"Cannot find {reference_label(path)}. Check the file location and press Enter again.")
-                with path.open(encoding="utf-8-sig", newline="") as source:
-                    result = search_supplier(supplier, source, path.name)
-            else:
-                # The uploaded name is only a display label; never resolve it on the server.
-                label = Path(unquote(filename, errors="strict")).name
-                if self.headers.get("Transfer-Encoding") or self.headers.get("Content-Length") is None:
-                    raise ValueError("The selected CSV must have a known size.")
-                length = int(self.headers["Content-Length"])
-                if length < 0 or Path(label).suffix.lower() != ".csv":
-                    raise ValueError("Select a CSV engagement file.")
-                data = self.rfile.read(length)
-                if len(data) != length:
-                    raise ValueError("The CSV upload was interrupted.")
-                with io.TextIOWrapper(io.BytesIO(data), encoding="utf-8-sig", newline="") as source:
-                    result = search_supplier(supplier, source, label)
+            supplier, context, use_llm, source, label = self.search_request()
+            with source:
+                result = search_supplier(supplier, source, label, use_llm=use_llm, context=context)
         except UnicodeError:
-            self.reply(400, {"error": "Use a UTF-8 encoded CSV."})
-            return
-        except (ValueError, csv.Error, OSError) as error:
-            self.reply(400, {"error": str(error)})
-            return
-        self.reply(200, result)
+            self.reply(400, {"error": "Use UTF-8 for the request and engagement CSV."})
+        except (ValueError, csv.Error, OverflowError) as error:
+            # Provider validation errors can include the model response or incident data.
+            message = str(error)
+            if use_llm:
+                if message.startswith("Missing settings:"):
+                    message = "Set the model provider, credentials and temperature in the project .env file."
+                else:
+                    message = "Check the CSV, incident fields, model settings and response format."
+            self.reply(400, {"error": message})
+        except OSError:
+            self.reply(400, {"error": "Could not read the engagement CSV. Check the file and its permissions."})
+        except Exception:
+            if use_llm:
+                self.reply(502, {"error": "The model request failed. Check provider access and settings."})
+            else:
+                self.reply(500, {"error": "Finding could not complete the search. Check the local configuration."})
+        else:
+            self.reply(200, result)
 
 
 class FindingServer(ThreadingHTTPServer):
     # Windows allows two listeners on one port when SO_REUSEADDR is enabled.
     allow_reuse_address = sys.platform != "win32"
     allow_reuse_port = False
+    reference_path = None
 
 
 def open_server(port):

@@ -98,11 +98,11 @@ class LinkingEvaluationTests(TestCase):
             ["INSUFFICIENT_EVIDENCE", "1"], ["Missed Links", "3"], ["Recall", "40.00%"],
         ])
 
-    def test_supplier_alias_fills_only_missing_standardised_names(self):
+    def test_cleaned_supplier_name_fills_only_missing_standardised_names(self):
         write_csv(self.golden, [GOLDEN_HEADERS, ["001", "01"], ["002", "02"]])
         write_csv(self.incidents, [
             ["incident_id", "classified_supplier_name", "standardised_supplier_name"],
-            ["001", "AWS", ""],
+            ["001", "A.W.S. Ltd", ""],
             ["002", "AWS", "existing name"],
         ])
         self.parse.side_effect = [model_response("LINKED"), model_response("LINKED")]
@@ -115,7 +115,7 @@ class LinkingEvaluationTests(TestCase):
             incident = {field["column_name"]: field["value"] for field in payload["incident"]}
             suppliers[incident["incident_id"]] = (incident["classified_supplier_name"],
                                                   incident["standardised_supplier_name"])
-        self.assertEqual(suppliers, {"001": ("AWS", "amazon"), "002": ("AWS", "existing name")})
+        self.assertEqual(suppliers, {"001": ("A.W.S. Ltd", "aws"), "002": ("AWS", "existing name")})
 
     def test_selected_fields_only_with_engagement_ids_across_the_first_row(self):
         write_csv(self.golden, [GOLDEN_HEADERS, ["001", "01"]])
@@ -125,7 +125,7 @@ class LinkingEvaluationTests(TestCase):
             ["ENGAGEMENT_NAME", "Backup", "Hosting"],
         ])
         definitions = {
-            "incident": {"standardised_supplier_name": "Supplier name after aliases"},
+            "incident": {"standardised_supplier_name": "Cleaned supplier name"},
             "engagement": {"ENGAGEMENT_NAME": "Service name"},
         }
         self.parse.return_value = model_response("LINKED")
@@ -134,7 +134,7 @@ class LinkingEvaluationTests(TestCase):
 
         payload = json.loads(self.parse.call_args.kwargs["messages"][1]["content"])
         fields = {field["column_name"]: field["value"] for field in payload["incident"]}
-        self.assertEqual(fields, {"standardised_supplier_name": "amazon"})
+        self.assertEqual(fields, {"standardised_supplier_name": "aws"})
         self.assertEqual(payload["engagements"]["columns"], ["candidate_number", "ENGAGEMENT_NAME"])
         self.assertEqual(payload["engagements"]["rows"], [[1, "Hosting"]])
 

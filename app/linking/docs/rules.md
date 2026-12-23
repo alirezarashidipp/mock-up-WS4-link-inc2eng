@@ -20,7 +20,7 @@
 
 Apply the first supported rule in this order.
 
-1. `NOT_LINKED` requires evidence that excludes the candidate, such as a clear supplier identity conflict or incompatible service scope. Recognise the search alias recorded by Finding when comparing suppliers.
+1. `NOT_LINKED` requires evidence that excludes the candidate, such as a clear supplier identity conflict or incompatible service scope. Consider the original and cleaned names together when comparing suppliers.
 2. `LINKED` requires defensible evidence from both records tying the incident to the documented engagement scope. Explain the fit and resolve material conflicts before confirming.
 3. `POSSIBLY_LINKED` requires a concrete service fit and a material gap or conflict that prevents confirmation. Explain both the fit and the gap.
 4. `INSUFFICIENT_EVIDENCE` applies when the records cannot establish a concrete service fit or exclude the candidate. A supplier name alone falls here.

@@ -4,7 +4,8 @@
 
   const removedWords = new Set([
     'a', 'an', 'and', 'of', 'on', 'the', 'holding', 'holdings', 'llm', 'partners', 'solution', 'solutions',
-    'vendor', 'global', 'bureau',
+    'vendor', 'global', 'bureau', 'group', 'service', 'services', 'insurance',
+    'success factors', 'marketing cloud',
     'company', 'corp', 'corporation', 'inc', 'incorporated', 'limited', 'llc', 'llp', 'ltd', 'plc',
   ]);
   const legalNameEndings = new Set([
@@ -12,23 +13,18 @@
     'pte ltd', 'pty ltd', 'pvt ltd', 'sdn bhd', 'sendirian berhad',
     'pteltd', 'ptyltd', 'pvtltd', 'sdnbhd', 'sendirianberhad',
   ]);
-  // Cleaned whole-name replacements from config/supplier_aliases.yml, applied once to incidents.
-  const aliases = Object.freeze({
-    gcp: 'google',
-    azure: 'microsoft',
-    bt: 'british telecom',
-    successfactors: 'sap',
-    'amazon web services': 'amazon',
-    aws: 'amazon',
-    'google clould platfrom': 'google',
-  });
   const separators = /[;,:؛،()[\]{}\-–—_/\\|"“”]/gu;
   const whitespace = /[\p{White_Space}\u001c-\u001f]+/u;
   const fuzzyThreshold = 0.50;
 
   function cleanName(value) {
-    let words = String(value ?? '').toLowerCase().replaceAll('.', '')
+    const tokens = String(value ?? '').toLowerCase().replaceAll('.', '')
       .replaceAll('&', ' and ').replace(separators, ' ').split(whitespace).filter(Boolean);
+    let words = [];
+    for (let i = 0; i < tokens.length; i++) {
+      if (i + 1 < tokens.length && removedWords.has(tokens[i] + ' ' + tokens[i + 1])) i++;
+      else words.push(tokens[i]);
+    }
     if (words.length >= 2) {
       let base = words;
       if (legalNameEndings.has(words.slice(-2).join(' '))) base = words.slice(0, -2);
@@ -36,10 +32,6 @@
       if (base !== words && base.some(word => !removedWords.has(word) && /[\p{L}\p{N}]/u.test(word))) words = base;
     }
     return words.filter(word => !removedWords.has(word)).join(' ');
-  }
-
-  function replaceAlias(cleanedName) {
-    return Object.hasOwn(aliases, cleanedName) ? aliases[cleanedName] : cleanedName;
   }
 
   function similarity(queryCharacters, candidateCharacters) {
@@ -73,7 +65,7 @@
     const cleanReference = cleanName(rawEngagementField);
     const compactReference = cleanReference.replaceAll(' ', '');
     const result = {
-      cleanIncident, queryName: '', query: '', cleanReference, compactReference,
+      cleanIncident, query: '', cleanReference, compactReference,
       method: 'NO_MATCH', reason: '', matchedText: '', score: null,
     };
     if (!inputWords.length) return { ...result, method: 'SKIPPED', reason: 'skipped_blank' };
@@ -81,8 +73,7 @@
       return { ...result, method: 'SKIPPED', reason: 'skipped_unknown' };
     }
 
-    result.queryName = replaceAlias(cleanIncident);
-    result.query = result.queryName.replaceAll(' ', '');
+    result.query = cleanIncident.replaceAll(' ', '');
     const query = result.query;
     if (!query) return { ...result, method: 'INVALID_NAME', reason: 'empty_query' };
     if (!compactReference) return { ...result, reason: 'empty_reference' };
@@ -123,5 +114,5 @@
     return { ...result, reason: bestScore === null ? 'fuzzy_length' : 'fuzzy_below', score: bestScore };
   }
 
-  window.FindingLab = Object.freeze({ compare, cleanName, replaceAlias, aliases, fuzzyThreshold });
+  window.FindingLab = Object.freeze({ compare, cleanName, fuzzyThreshold });
 })();

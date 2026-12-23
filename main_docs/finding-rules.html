@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#192127">
+  <link rel="icon" href="router.svg" type="image/svg+xml">
   <title>Finding rules · WS4</title>
   <link rel="stylesheet" href="journey.css">
   <link rel="stylesheet" href="finding-guide.css">
@@ -17,23 +18,52 @@
   </div></header>
   <main class="page">
     <header class="guide-hero">
-      <div><p class="hero-kicker"><i aria-hidden="true"></i> Supplier name matching</p><h1>Finding rules</h1><p class="deck">How Finding matches supplier names and selects up to 140 engagements per incident.</p></div>
-      <div class="hero-specimen" aria-hidden="true">
-        <span class="specimen-label">Query</span><span class="glyph-spacer"></span><b class="glyph-run query-glyphs">cisco</b>
-        <span class="specimen-label">Source</span><b class="glyph-run dim-glyphs">fran</b><b class="glyph-run source-glyphs">cisco</b>
-      </div>
+      <div><p class="hero-kicker"><i aria-hidden="true"></i> Supplier name matching</p><h1>Finding rules</h1><p class="deck">Follow an assisted search, compare it with offline Finding and try the matching rules locally.</p></div>
+      <a class="sample-link" href="index.html#assisted">
+        <span class="sample-label">Explore the interactive BT example <span aria-hidden="true">→</span></span>
+        <span class="sample-counts">
+          <span><b>250</b> candidates</span><span aria-hidden="true">→</span>
+          <span><b>5</b> name groups</span><span aria-hidden="true">→</span>
+          <span><b>70</b> retained</span>
+        </span>
+      </a>
     </header>
     <div class="guide-frame">
       <nav class="guide-menu" aria-label="Finding rules">
-        <a href="#prepare"><span>01</span>Prepare names</a>
-        <a href="#exact"><span>02</span>Exact match</a>
-        <a href="#substring"><span>03</span>Substring</a>
-        <a href="#fuzzy"><span>04</span>Fuzzy match</a>
-        <a href="#ranking"><span>05</span>Rank candidates</a>
+        <a href="#assisted"><span>01</span>Expand names</a>
+        <a href="#prepare"><span>02</span>Prepare names</a>
+        <a href="#exact"><span>03</span>Exact match</a>
+        <a href="#substring"><span>04</span>Substring</a>
+        <a href="#fuzzy"><span>05</span>Fuzzy match</a>
+        <a href="#ranking"><span>06</span>Rank candidates</a>
+        <a href="#filter"><span>07</span>Filter suppliers</a>
       </nav>
       <div class="guide-body">
         <section class="guide-panel" aria-labelledby="guide-title">
-          <header class="guide-heading"><p class="eyebrow" id="chapter-label"></p><h2 id="guide-title" tabindex="-1">Prepare the supplier name.</h2><p class="guide-summary" id="guide-summary"></p></header>
+          <header class="guide-heading"><p class="eyebrow" id="chapter-label"></p><h2 id="guide-title" tabindex="-1">Which names should we search?</h2><p class="guide-summary" id="guide-summary"></p></header>
+          <div id="assisted-body" hidden>
+            <div class="call-layout">
+              <div>
+                <h3>Incident fields sent to the model</h3>
+                <ul class="call-fields">
+                  <li><code>classified_supplier_name</code></li>
+                  <li><code>incident_description</code></li>
+                  <li><code>supplier_product_or_service</code></li>
+                  <li><code>problem_root_cause</code></li>
+                </ul>
+              </div>
+              <div>
+                <h3>Example search terms</h3>
+                <p>The incident names <b>BT</b> and describes a British Telecom circuit failure. The model suggests two more names.</p>
+                <ul class="term-list">
+                  <li><b>BT</b> Original</li>
+                  <li><b>British Telecom</b> Suggested</li>
+                  <li><b>British Telecommunications</b> Suggested</li>
+                </ul>
+              </div>
+            </div>
+            <p class="mode-note"><b>Offline Finding</b> runs with <code>python finding.py</code>. It searches only the cleaned incident name, keeps up to 140 IDs per incident and skips both model calls.</p>
+          </div>
           <div id="prepare-body" hidden>
             <div class="choices" aria-label="Example supplier" role="group" id="prepare-choices"></div>
             <table class="records prep-table" aria-label="Incident and engagement names at each step">
@@ -42,24 +72,48 @@
             </table>
             <details class="field-note"><summary>What does the cleaner change?</summary>
               <p>Lowercase both sides. Delete periods, expand <b>&amp;</b> to <b>and</b>, and turn separators into spaces. Remove whole stop words and legal terms such as <b>and</b>, <b>solutions</b> and <b>ltd</b>. A legal ending such as GmbH, Pte Ltd or Sdn Bhd is removed when a base name remains. Digits and apostrophes stay.</p>
-              <p>Apply one whole-name alias on the incident side. Remove spaces for the comparison; keep the original values in the CSV.</p>
+              <p>The cleaned incident name stays in <code>standardised_supplier_name</code>. For example, <b>B.T.</b> becomes <b>bt</b>. Suggestions are extra search terms only. The candidate CSV preserves the original source values.</p>
             </details>
             <details class="field-note"><summary>Which input rows and fields are searched?</summary>
-              <p><b>CLASSIFIED_INCIDENTS.csv</b> · Select the exact class SUPPLIER; skip a blank name or the whole value Unknown, ignoring case and surrounding spaces.</p>
-              <p><b>ENG_ALL.csv</b> · Read the engagement ID and each available nonempty field in configured order. The configured order is THIRD_PARTY_NAME, then THIRD_PARTY_NORMALISED_NAME.</p>
+              <p><b>CLASSIFIED_INCIDENTS.csv</b> · Select the exact class SUPPLIER. Skip a blank name or the whole value Unknown, ignoring case and surrounding spaces.</p>
+              <p><b>ENG_ALL.csv</b> · Both search modes use only <code>THIRD_PARTY_NORMALISED_NAME</code>. A blank value cannot produce a match.</p>
             </details>
           </div>
           <div id="ranking-body" hidden>
-            <table class="records prep-table">
-              <caption>Example for one incident after duplicate engagement IDs are removed</caption>
-              <thead><tr><th scope="col">Match type</th><th scope="col">Unique IDs</th><th scope="col">Kept</th></tr></thead>
+            <p class="mode-note"><b>Assisted Finding</b> ranks the cleaned original and up to five suggestions together. No IDs are reserved. The top <b>250</b> go to the supplier filter. <b>Offline Finding</b> sends up to <b>140</b> directly to Linking.</p>
+            <table class="records prep-table rank-table">
+              <caption>Example if both searches find the same 280 distinct IDs for one incident</caption>
+              <thead><tr><th scope="col">Match</th><th scope="col">IDs</th><th scope="col">Assisted</th><th scope="col">Offline</th></tr></thead>
               <tbody>
-                <tr><th scope="row">EXACT</th><td>100</td><td>100</td></tr>
-                <tr><th scope="row">SUBSTRING</th><td>30</td><td>30</td></tr>
-                <tr><th scope="row">FUZZY</th><td>25</td><td>10 highest scores</td></tr>
+                <tr><th scope="row">EXACT</th><td>100</td><td>100</td><td>100</td></tr>
+                <tr><th scope="row">SUBSTRING</th><td>90</td><td>90</td><td>40</td></tr>
+                <tr><th scope="row">FUZZY</th><td>90</td><td>60</td><td>0</td></tr>
               </tbody>
+              <tfoot><tr><th scope="row">Total</th><td>280</td><td>250</td><td>140</td></tr></tfoot>
             </table>
-            <p class="guide-summary">If 140 IDs match exactly, they fill every place. For equally ranked IDs, the first match in the input decides their order. With fewer than 140 qualifying IDs, all are retained.</p>
+            <p class="guide-summary">Tied IDs keep their first-match order. In this example, the 60 highest fuzzy scores reach the assisted filter.</p>
+          </div>
+          <div id="filter-body" hidden>
+            <div class="call-layout">
+              <div>
+                <h3>Same four incident fields as in call 1</h3>
+                <ul class="call-fields">
+                  <li><code>classified_supplier_name</code></li>
+                  <li><code>incident_description</code></li>
+                  <li><code>supplier_product_or_service</code></li>
+                  <li><code>problem_root_cause</code></li>
+                </ul>
+                <p>The service and root cause help identify the supplier. The model checks each numbered group without seeing the list of suggestions from call 1.</p>
+              </div>
+              <div>
+                <h3>One decision per group</h3>
+                <p>The model returns one integer per group in <code>keep</code>, in input order. Every engagement in the group shares that decision.</p>
+                <p><b class="flag keep">1</b> Keep plausible and uncertain matches.</p>
+                <p><b class="flag drop">0</b> Exclude only a clearly different supplier.</p>
+              </div>
+            </div>
+            <p class="mode-note"><b>Review</b> the matched query, group number and <code>KEPT</code> or <code>EXCLUDED</code> result in <code>engagement_candidates_review.csv</code>.</p>
+            <p class="handoff"><b>Linking</b> reads <code>engagement_candidates.csv</code> and checks the service fit of each retained engagement. If none remain, Finding records <code>NO_MATCH</code>.</p>
           </div>
           <div id="match-body" hidden>
             <div class="choices" aria-label="Comparison examples" role="group" id="match-choices"></div>

@@ -6,23 +6,27 @@
   const byId = id => document.getElementById(id);
   const menu = [...document.querySelectorAll('.guide-menu a')];
   const chapters = [
+    { id: 'assisted', label: 'Assisted Finding · Model call 1', title: 'Which names should we search?',
+      summary: 'Run python finding.py --llm to search the original name plus up to five other names for the same supplier. The model can return fewer names or none.' },
     { id: 'prepare', label: 'Input preparation', title: 'Prepare the supplier name.',
-      summary: 'Clean both sources. Apply a whole-name alias only to the incident.' },
+      summary: 'Clean the incident name, any suggestions and the normalised supplier name in the register the same way. Compare each search term separately.' },
     { id: 'exact', label: 'Match priority 1', title: 'Do the full names agree?',
       summary: 'EXACT compares the entire cleaned names with spaces removed.' },
     { id: 'substring', label: 'Match priority 2', title: 'Where does the name appear?',
       summary: '1–4 characters require a whole word. From 5 characters, the query can appear inside or across words.' },
     { id: 'fuzzy', label: 'Match priority 3', title: 'How close is close enough?',
       summary: 'For queries of 5+ characters, compare consecutive reference words. The first score at or above ' + thresholdLabel + ' passes.' },
-    { id: 'ranking', label: 'Candidate selection', title: 'Which 140 engagements are kept?',
-      summary: 'Each ID keeps its strongest match. Rank EXACT first, then SUBSTRING, then FUZZY by highest recorded score.' },
+    { id: 'ranking', label: 'Candidate selection', title: 'Which engagements make the shortlist?',
+      summary: 'Keep the strongest match per engagement ID. Rank EXACT first, then SUBSTRING, then FUZZY by descending score.' },
+    { id: 'filter', label: 'Assisted Finding · Model call 2', title: 'Could this be the same supplier?',
+      summary: 'Send each distinct THIRD_PARTY_NORMALISED_NAME from the shortlist once. Grouping ignores case and extra spaces.' },
   ];
   const examples = {
     prepare: [
-      ['BT', 'B.T. Ltd.', 'British Telecom plc'],
-      ['Azure', 'Azure', 'Microsoft Ltd.'],
-      ['GCP', 'G.C.P.', 'Google LLC'],
-      ['Reverse the alias', 'British Telecom', 'B.T. Ltd.'],
+      ['Punctuation', 'B.T. Ltd.', 'BT plc'],
+      ['Abbreviation', 'B.T.', 'British Telecom plc'],
+      ['Product name', 'Azure', 'Microsoft Ltd.'],
+      ['Common words', 'Amazon Web Services', 'Amazon Web'],
     ],
     exact: [
       ['Different case', 'Cisco', 'CISCO'],
@@ -74,7 +78,6 @@
     const rows = [
       ['Source value', raw, reference],
       ['Shared cleaner', result.cleanIncident, result.cleanReference],
-      ['Whole-name alias', result.queryName, result.cleanReference],
       ['Compare without spaces', result.query, result.compactReference],
     ];
     const tbody = byId('prep-rows');
@@ -88,7 +91,7 @@
       for (let side = 1; side <= 2; side++) {
         const td = row.insertCell();
         td.textContent = values[side];
-        if (index === 2 && side === 1 && result.queryName !== result.cleanIncident) td.className = 'changed';
+        if (index > 0 && values[side] !== rows[index - 1][side]) td.className = 'changed';
       }
     });
   }
@@ -196,14 +199,14 @@
     byId('guide-summary').textContent = config.summary;
     byId('prev-rule').disabled = chapter === 0;
     byId('next-rule').firstChild.textContent = chapter === chapters.length - 1 ? 'Start again ' : 'Next rule ';
-    const prep = config.id === 'prepare';
-    byId('prepare-body').hidden = !prep;
-    const ranking = config.id === 'ranking';
-    byId('ranking-body').hidden = !ranking;
-    byId('match-body').hidden = prep || ranking;
+    const panel = ['exact', 'substring', 'fuzzy'].includes(config.id) ? 'match' : config.id;
+    for (const section of ['assisted', 'prepare', 'match', 'ranking', 'filter']) {
+      byId(section + '-body').hidden = section !== panel;
+    }
     byId('fuzzy-info').hidden = config.id !== 'fuzzy';
-    if (focusTitle) byId('guide-title').focus({ preventScroll: true });
-    if (ranking) return;
+    if (focusTitle) byId('guide-title').focus();
+    if (!examples[config.id]) return;
+    const prep = config.id === 'prepare';
     const choice = selected.get(config.id) ?? 0;
     const change = index => {
       selected.set(config.id, index);

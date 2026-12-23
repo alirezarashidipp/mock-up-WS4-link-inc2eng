@@ -77,17 +77,86 @@
     .page-bar span { font-size: 12px; color: var(--muted); }
     .page-button { border: 1px solid var(--line); }
     .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .sample { margin-left:auto; background:white; color:var(--ink); border:1px solid var(--line); font-weight:600; font-size:13px; padding:7px 13px; border-radius:3px; }
+    .sample:hover { background:var(--soft); }
+    .heading { display:flex; align-items:center; gap:14px; justify-content:space-between; flex-wrap:wrap; margin-bottom:19px; }
+    .heading h1 { margin:0; }
+    #sample-header h1 { font-size:clamp(23px,2.6vw,36px); margin:0 0 8px; }
+    #sample-header p { color:#d2dadd; font-size:14px; }
+    .modes { background:#303e46; padding:3px; border-radius:4px; display:inline-flex; }
+    .modes button { color:#e1e6e9; padding:7px 16px; font-size:14px; font-weight:600; border:none; background:none; border-radius:2px; }
+    .modes [aria-pressed=true] { background:white; color:var(--ink); }
+    .context { display:grid; grid-template-columns:1fr 1fr; gap:12px 18px; margin-top:18px; }
+    .context textarea { display:block; font:14px/1.45 "Segoe UI",Arial,sans-serif; letter-spacing:normal; min-height:60px; width:100%; padding:8px; margin-top:6px; border:0; border-radius:2px; resize:vertical; }
+    .context label:first-child,.context p { grid-column:1/-1; }
+    .context p { color:#f7ddab; font-size:13px; }
+    .trace { margin-top:18px; background:white; border:1px solid var(--line); }
+    .trace-head { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding:14px 20px; }
+    #run-type { font-size:13px; color:#3a5968; }
+    .stages { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); border-block:1px solid var(--line); }
+    .stage { display:flex; flex-flow:column; align-items:flex-start; gap:7px; padding:17px 20px; }
+    .stage+.stage { border-left:1px solid var(--line); }
+    .stage h3 { margin:0; font-size:15px; }
+    .stage h3 span { font:600 12px var(--mono); color:var(--red); margin-right:7px; }
+    .stage p { color:var(--muted); font-size:13px; overflow-wrap:anywhere; }
+    .stat { font-size:26px; font-weight:650; letter-spacing:-.04em; }
+    .stage button { margin-top:auto; }
+    .inspect { color:#294856; font-weight:600; font-size:13px; background:white; padding:4px 0; border:0; text-decoration:underline; text-underline-offset:3px; }
+    .inspect[aria-expanded=true] { color:var(--red); }
+    .inspect:hover { color:#005e86; }
+    .json-grid { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+    .json-grid div { min-width:0; }
+    .inspection { padding:16px 20px; background:#17242d; color:#f0f6f7; font-size:13px; }
+    .inspection summary { cursor:pointer; }
+    .inspection pre { font:13px/1.5 var(--mono); white-space:pre-wrap; overflow-wrap:anywhere; max-height:335px; overflow:auto; color:#bcdfdd; }
+    .group-details summary { cursor:pointer; font-size:14px; font-weight:600; padding:12px 20px; }
+    .group-details .table-window { max-height:300px; }
+    .decision { color:var(--green); font-weight:650; white-space:nowrap; }
+    .decision.excluded { color:#a12933; }
+    .views { flex-wrap:wrap; }
+    .summary, #group-table { min-width:570px; }
+    .review { min-width:810px; }
+    .review td:first-child { font-family:var(--mono); }
+    @media(max-width:760px) {
+      .search { padding:17px; }
+      .context,.stages,.json-grid { grid-template-columns:1fr; }
+      .stage+.stage { border-left:none; border-top:1px solid var(--line); }
+      .brand { gap:7px; font-size:12px; }
+      .brand strong { font-size:16px; }
+      .brand-mark { display:none; }
+      .sample { padding:6px 8px; font-size:12px; }
+      .search-row { flex-direction:column; }
+      .results-header { padding:12px; }
+    }
   </style>
 </head>
 <body>
-  <header><div class="brand wrap"><i aria-hidden="true" class="brand-mark"></i><strong>WS4</strong><span>Finding playground</span></div></header>
+  <header><div class="brand wrap"><i aria-hidden="true" class="brand-mark"></i><strong>WS4</strong><span>Finding playground</span>
+    <button id="example" class="sample" type="button">Try BT example →</button>
+  </div></header>
   <main class="wrap">
+    <section class="search" id="sample-header" hidden>
+      <h1>BT · Network outage</h1>
+      <p>The London office lost connectivity on a British Telecom circuit. This example uses a fictional register and two simulated replies.</p>
+    </section>
     <form id="form" class="search">
-      <h1>Find engagements</h1>
+      <div class="heading">
+        <h1>Find engagements</h1>
+        <div id="modes" class="modes" role="group" aria-label="Search mode">
+          <button type="button" id="offline" aria-pressed="true">Offline</button>
+          <button type="button" id="llm" aria-pressed="false">LLM assisted</button>
+        </div>
+      </div>
       <label for="supplier" class="form-label">Supplier name</label>
       <div class="search-row">
         <input id="supplier" name="supplier_name" autocomplete="off" placeholder="e.g. Cisco" enterkeyhint="search" autofocus required>
         <button id="run" class="run" type="submit" disabled><span>Run Finding</span><span aria-hidden="true">→</span></button>
+      </div>
+      <div class="context" id="context" hidden>
+        <label class="form-label">Incident description<textarea name="incident_description" rows="2"></textarea></label>
+        <label class="form-label">Supplier product or service<textarea name="supplier_product_or_service" rows="2"></textarea></label>
+        <label class="form-label">Problem root cause<textarea name="problem_root_cause" rows="2"></textarea></label>
+        <p>Context is optional. A live run sends incident details and supplier names to your configured provider. Charges may apply.</p>
       </div>
       <div class="reference">
         <b>Reference</b><span id="source-name">data/input/ENG_ALL.csv</span>
@@ -99,11 +168,44 @@
         </details>
       </div>
     </form>
+    <section class="trace" id="trace" aria-labelledby="trace-heading" hidden>
+      <div class="trace-head"><h2 id="trace-heading">Search breakdown</h2><span id="run-type"></span></div>
+      <div class="stages">
+        <div class="stage">
+          <h3><span>01</span>Name expansion</h3>
+          <div class="stat" id="name-count"></div><p id="queries"></p>
+          <button type="button" class="inspect" id="show-first" aria-controls="inspection" aria-expanded="false">Inspect LLM 1</button>
+        </div>
+        <div class="stage">
+          <h3><span>02</span>Python search</h3>
+          <div class="stat" id="before"></div><p id="methods"></p>
+          <button type="button" class="inspect" id="show-before">View all matches ↓</button>
+        </div>
+        <div class="stage">
+          <h3><span>03</span>Supplier filter</h3>
+          <div class="stat" id="after"></div><p id="groups"></p>
+          <button type="button" class="inspect" id="show-second" aria-controls="inspection" aria-expanded="false">Inspect LLM 2</button>
+        </div>
+      </div>
+      <div class="inspection" id="inspection" hidden>
+        <div class="json-grid">
+          <div><b id="input-label"></b><pre id="call-input"></pre></div>
+          <div><b>Output</b><pre id="call-output"></pre></div>
+        </div>
+        <details><summary>System prompt</summary><pre id="call-prompt"></pre></details>
+      </div>
+      <details class="group-details" id="group-details">
+        <summary id="group-caption">Supplier groups</summary>
+        <div class="table-window" tabindex="0"><table id="group-table"><thead><tr id="group-columns"></tr></thead><tbody id="group-rows"></tbody></table></div>
+      </details>
+    </section>
     <section class="results" aria-labelledby="results-heading">
       <div class="results-header">
         <div class="title-line"><h2 id="results-heading" aria-live="polite">Results</h2><span id="status-tag" hidden></span></div>
         <div class="views" role="group" aria-label="Result view" id="views" hidden>
           <button type="button" id="summary-view" aria-pressed="true">Match summary</button>
+          <button type="button" id="before-view" aria-pressed="false" hidden>All matches</button>
+          <button type="button" id="excluded-view" aria-pressed="false" hidden>Excluded</button>
           <button type="button" id="all-view" aria-pressed="false">All columns</button>
         </div>
       </div>
@@ -125,13 +227,14 @@
       const el = id => document.getElementById(id);
       const input = el('supplier');
       const fileInput = el('reference-file');
-      const pageSize = 50;
       const isLocalFile = location.protocol === 'file:';
+      const pageSize = 50;
       let defaultLocation = 'data/input/ENG_ALL.csv';
+      let mode = 'offline';
       let request;
       let result;
       let page = 0;
-      let allColumns = false;
+      let view = 'summary';
 
       function notify(text, error = false) {
         el('message').hidden = !text;
@@ -139,106 +242,176 @@
         el('message').classList.toggle('error', error);
       }
 
-      function chosenFile() {
-        return fileInput.files[0];
-      }
-
       function syncForm() {
-        const file = chosenFile();
+        const file = fileInput.files[0];
         el('source-name').textContent = file ? file.name : defaultLocation;
         el('reset-file').hidden = !file;
-        el('run').disabled = !input.value.trim() || !!request || !!(file && !/\.csv$/i.test(file.name));
-        el('run').firstElementChild.textContent = request ? 'Searching…' : 'Run Finding';
-        el('form').setAttribute('aria-busy', String(!!request));
+        const busy = !!request;
+        el('run').disabled = !input.value.trim() || busy || !!(file && !/\.csv$/i.test(file.name));
+        el('run').firstElementChild.textContent = busy ? 'Searching…' : mode === 'llm' ? 'Run live search' : 'Run Finding';
+        el('form').setAttribute('aria-busy', String(busy));
+        el('example').disabled = busy;
+        el('context').hidden = mode !== 'llm';
+        for (const id of ['offline', 'llm']) el(id).setAttribute('aria-pressed', String(mode === id));
       }
 
       function clearResult() {
         request?.abort();
         request = null;
         result = null;
+        el('form').hidden = false;
+        el('sample-header').hidden = true;
+        el('example').textContent = 'Try BT example →';
         page = 0;
-        allColumns = false;
+        view = 'summary';
         el('results-heading').textContent = 'Results';
-        for (const id of ['status-tag','views','query-meta','table-window','page-bar']) el(id).hidden = true;
-        el('rows').replaceChildren();
-        el('columns').replaceChildren();
+        for (const id of ['trace','inspection','status-tag','views','query-meta','table-window','page-bar']) el(id).hidden = true;
+        for (const id of ['rows','columns','group-rows','call-input','call-output','call-prompt']) el(id).replaceChildren();
         syncForm();
-        if (chosenFile() && !/\.csv$/i.test(chosenFile().name)) notify('Choose a .csv engagement file.', true);
-        else notify('Type a supplier name and press Enter.');
+        if (fileInput.files[0] && !/\.csv$/i.test(fileInput.files[0].name)) notify('Choose a .csv engagement file.', true);
+        else notify(mode === 'llm' ? 'Run a live search or try the simulated BT example without a provider.' :
+          'Enter a supplier name for a local search, or try the BT example to see both model calls.');
       }
 
-      function drawTable() {
-        const { headers, rows, columns } = result;
-        const summary = [
-          [columns.id, 'Engagement ID'],
-          [columns.source_value, 'Matched source value'],
-          [columns.method, 'Match type'],
-          [columns.fuzzy_similarity_pct, 'Fuzzy similarity (%)']
-        ];
-        const labels = allColumns ? headers : summary.map(column => column[1]);
-        const indices = allColumns ? headers.map((_,index) => index) : summary.map(column => headers.indexOf(column[0]));
-        const headings = document.createDocumentFragment();
+      function renderRows(headerId, bodyId, labels, data, decisionIndex = -1) {
+        const headings = el(headerId);
+        headings.replaceChildren();
         for (const name of labels) {
           const th = document.createElement('th');
           th.scope = 'col';
           th.textContent = name;
           headings.append(th);
         }
-        el('columns').replaceChildren(headings);
         const fragment = document.createDocumentFragment();
-        const start = page * pageSize;
-        const end = Math.min(start + pageSize, rows.length);
-        for (const values of rows.slice(start, end)) {
+        for (const values of data) {
           const row = document.createElement('tr');
-          for (const column of indices) {
+          values.forEach((value, index) => {
             const cell = document.createElement('td');
-            cell.textContent = values[column] ?? '';
+            if (index === decisionIndex) cell.className = value === 'EXCLUDED' ? 'decision excluded' : 'decision';
+            cell.textContent = value ?? '';
             row.append(cell);
-          }
+          });
           fragment.append(row);
         }
-        el('rows').replaceChildren(fragment);
-        el('table').className = allColumns ? 'raw' : 'summary';
-        el('table-window').hidden = allColumns ? !rows.length : !result.match_count;
-        el('table-window').scrollTop = 0;
-        el('table-window').scrollLeft = 0;
+        el(bodyId).replaceChildren(fragment);
+      }
+
+      function drawTable() {
+        const { headers, rows, columns, review } = result;
+        let data = rows;
+        let labels = headers;
+        const isReview = view === 'before' || view === 'excluded';
+        if (isReview) {
+          labels = ['Engagement ID', 'Group', 'Search name', 'Matched source value', 'Match type', 'Similarity (%)', 'Decision'];
+          data = review.filter(r => view === 'before' || r.filter_decision === 'EXCLUDED')
+            .map(r => [r.ENGAGEMENT_ID, r.supplier_number, r.matched_query, r.found_name_in_source,
+                       r.match_type, r.fuzzy_similarity_pct, r.filter_decision]);
+        } else if (view === 'summary') {
+          labels = ['Engagement ID', 'Matched source value', 'Match type', 'Fuzzy similarity (%)'];
+          const indices = [columns.id, columns.source_value, columns.method, columns.fuzzy_similarity_pct]
+            .map(field => headers.indexOf(field));
+          data = result.match_count ? rows.map(row => indices.map(index => row[index])) : [];
+        }
+        const start = page * pageSize;
+        const end = Math.min(start + pageSize, data.length);
+        renderRows('columns', 'rows', labels, data.slice(start,end), isReview ? labels.length - 1 : -1);
+        el('table').className = isReview ? 'review' : view === 'all' ? 'raw' : 'summary';
+        el('table-window').hidden = !data.length;
+        el('table-window').scrollTo(0, 0);
         el('prev').disabled = page === 0;
-        el('next').disabled = end >= rows.length;
-        el('page-bar').hidden = rows.length <= pageSize;
-        el('page-label').textContent = (start + 1) + '–' + end + ' of ' + rows.length;
-        el('summary-view').setAttribute('aria-pressed', String(!allColumns));
-        el('all-view').setAttribute('aria-pressed', String(allColumns));
+        el('next').disabled = end >= data.length;
+        el('page-bar').hidden = data.length <= pageSize;
+        el('page-label').textContent = (start + 1) + '–' + end + ' of ' + data.length;
+        for (const button of el('views').children) {
+          button.setAttribute('aria-pressed', String(button.id === view + '-view'));
+        }
+      }
+
+      function inspect(index) {
+        const buttons = [el('show-first'), el('show-second')];
+        const open = buttons[index].getAttribute('aria-expanded') !== 'true';
+        buttons.forEach((b, i) => b.setAttribute('aria-expanded', String(open && i === index)));
+        el('inspection').hidden = !open;
+        if (!open) return;
+        const call = result.calls[index];
+        el('input-label').textContent = 'LLM ' + (index + 1) + ' · Input';
+        el('call-input').textContent = JSON.stringify(call.input, null, 2);
+        el('call-output').textContent = JSON.stringify(call.output, null, index ? 0 : 2);
+        el('call-prompt').textContent = call.prompt;
+        el('inspection').querySelector('details').open = false;
+      }
+
+      function drawTrace(data) {
+        const [first, second] = data.calls;
+        const review = data.review;
+        const groups = second?.input.suppliers || [];
+        el('trace').hidden = false;
+        el('run-type').textContent = data.mode === 'sample' ? 'BT example · Simulated replies · No live requests' :
+          'Live search · ' + data.calls.length + (data.calls.length === 1 ? ' call' : ' calls');
+        const suggestions = first?.output.alternative_names || [];
+        el('name-count').textContent = first ? suggestions.length + (suggestions.length === 1 ? ' suggestion' : ' suggestions') : 'Skipped';
+        el('queries').textContent = [data.supplier_name,...suggestions].join('  ·  ');
+        el('before').textContent = review.length + ' found';
+        el('methods').textContent = ['EXACT','SUBSTRING','FUZZY']
+          .map(m => review.filter(r => r.match_type === m).length + ' ' + m.toLowerCase()).join('  ·  ');
+        el('after').textContent = second ? data.match_count + ' kept' : 'Skipped';
+        el('groups').textContent = second ? groups.length + ' groups  ·  ' + (review.length - data.match_count) + ' excluded engagements' : 'No candidates to filter';
+        el('show-first').hidden = !first;
+        el('show-second').hidden = !second;
+        el('show-before').hidden = !review.length;
+        for (const id of ['show-first','show-second']) el(id).setAttribute('aria-expanded','false');
+        el('group-details').hidden = !second;
+        el('group-details').open = !!second && groups.length <= 6;
+        if (!second) return;
+        const fields = Object.keys(groups[0]).filter(k => k !== 'supplier_number');
+        const rows = groups.map((g,i) => [g.supplier_number, ...fields.map(f => g[f]),
+          review.filter(r => r.supplier_number === g.supplier_number).length,
+          second.output.keep[i], second.output.keep[i] ? 'KEPT' : 'EXCLUDED']);
+        const labels = ['Group', ...fields, 'Engagements', 'Keep', 'Decision'];
+        renderRows('group-columns','group-rows',labels,rows,labels.length - 1);
+        el('group-caption').textContent = 'Supplier decisions  ·  ' + groups.length + ' groups';
       }
 
       function showResult(data) {
         result = data;
-        const matched = data.status === 'MATCHED';
         const count = data.match_count;
+        const assisted = data.mode !== 'offline';
+        if (data.mode === 'sample') {
+          el('form').hidden = true;
+          el('sample-header').hidden = false;
+          el('example').textContent = '← Back to search';
+        }
+        const excluded = data.review.filter(r => r.filter_decision === 'EXCLUDED').length;
         el('status-tag').textContent = data.status;
         el('status-tag').dataset.status = data.status;
         el('status-tag').hidden = false;
         el('views').hidden = !data.rows.length;
-        el('results-heading').textContent = matched ? count + (count === 1 ? ' candidate' : ' candidates') : 'Results';
+        el('summary-view').textContent = assisted ? 'Kept (' + count + ')' : 'Match summary';
+        el('before-view').hidden = !data.review.length;
+        el('excluded-view').hidden = !data.review.length;
+        el('excluded-view').disabled = excluded <= 0;
+        el('excluded-view').textContent = 'Excluded (' + excluded + ')';
+        el('before-view').textContent = 'All matches (' + data.review.length + ')';
+        el('results-heading').textContent = assisted ? 'Engagements' : count ? count + (count === 1 ? ' candidate' : ' candidates') : 'Results';
         const descriptions = {
           MATCHED: '',
-          NO_MATCH: 'No matching engagement was found in this reference.',
-          INVALID_NAME: 'No searchable name remains after cleaning and alias replacement.',
+          NO_MATCH: data.review.length ? 'All matches were excluded. No engagements remain for Linking.' : 'No matching engagement was found in this reference.',
+          INVALID_NAME: 'No searchable name remains after cleaning.',
           SKIPPED: 'Finding skips blank names and the whole name Unknown.'
         };
         notify(descriptions[data.status]);
-        const details = ['Supplier: ' + data.supplier_name];
-        if (data.search_name) details.push('Search name: ' + data.search_name);
-        details.push('Reference: ' + data.reference);
+        const details = ['Supplier  ' + data.supplier_name];
+        if (data.search_name) details.push('Cleaned name  ' + data.search_name);
+        details.push('Reference  ' + data.reference);
         el('query-meta').textContent = details.join('   ·   ');
         el('query-meta').hidden = false;
+        if (assisted) drawTrace(data);
         drawTable();
       }
 
-      async function search(event) {
-        event.preventDefault();
-        if (el('run').disabled) return;
+      async function search(sample = false) {
+        if (request || (!sample && el('run').disabled)) return;
         if (isLocalFile) {
-          // A direct HTML opening hands the pending search to the same local frontend.
           const address = new URL('http://127.0.0.1:8765/');
           address.hash = new URLSearchParams({ supplier: input.value }).toString();
           location.replace(address);
@@ -248,19 +421,30 @@
         const current = new AbortController();
         request = current;
         syncForm();
-        notify('Searching the engagement register…');
+        notify(sample ? 'Running the BT example…' : mode === 'llm' ? 'Requesting names, searching and checking suppliers…' : 'Searching the engagement register…');
         try {
-          const file = chosenFile();
-          const headers = { 'X-Supplier-Name': encodeURIComponent(input.value) };
-          if (file) headers['X-Reference-Name'] = encodeURIComponent(file.name);
-          const response = await fetch('/api/search', { method: 'POST', headers, body: file || null, signal: current.signal });
+          const options = {signal:current.signal};
+          if (!sample) {
+            const body = {supplier_name:input.value, mode};
+            if (mode === 'llm') body.context = Object.fromEntries(
+              Array.from(el('context').querySelectorAll('textarea'), area => [area.name, area.value || null]));
+            const file = fileInput.files[0];
+            if (file) {
+              body.reference_name = file.name;
+              body.reference_csv = new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
+            }
+            options.method = 'POST';
+            options.headers = {'Content-Type':'application/json'};
+            options.body = JSON.stringify(body);
+          }
+          const response = await fetch(sample ? '/api/example' : '/api/search', options);
           const json = await response.json();
           if (request !== current) return;
           if (!response.ok) throw new Error(json.error || 'Finding could not complete the search.');
           showResult(json);
         } catch (error) {
           if (request === current && !current.signal.aborted) {
-            notify(error instanceof SyntaxError || error instanceof TypeError ? 'Could not read a response from the local server.' : error.message, true);
+            notify(error instanceof SyntaxError || error instanceof TypeError ? 'Check the local server and UTF-8 CSV encoding.' : error.message, true);
           }
         } finally {
           if (request === current) {
@@ -271,31 +455,40 @@
         }
       }
 
-      async function displayReference() {
-        try {
-          const response = await fetch('/api/reference', { cache: 'no-store' });
-          if (!response.ok) return;
-          const info = await response.json();
+      function changeView(next) {
+        view = next;
+        page = 0;
+        drawTable();
+      }
+      el('form').addEventListener('submit', event => { event.preventDefault(); search(); });
+      el('example').onclick = () => {
+        if (result?.mode === 'sample') {
+          clearResult();
+          input.focus();
+        } else search(true);
+      };
+      for (const id of ['offline','llm']) el(id).onclick = () => { mode = id; clearResult(); };
+      el('pick').onclick = () => fileInput.click();
+      el('reset-file').onclick = () => { fileInput.value = ''; clearResult(); };
+      fileInput.onchange = clearResult;
+      input.oninput = clearResult;
+      el('context').oninput = clearResult;
+      for (const id of ['summary','all','excluded','before']) el(id + '-view').onclick = () => changeView(id);
+      el('show-first').onclick = () => inspect(0);
+      el('show-second').onclick = () => inspect(1);
+      el('show-before').onclick = () => {
+        changeView('before');
+        el('results-heading').scrollIntoView({block:'start'});
+      };
+      el('prev').onclick = () => { page--; drawTable(); };
+      el('next').onclick = () => { page++; drawTable(); };
+      for (const id of ['source-options','modes','example']) el(id).hidden = isLocalFile;
+      clearResult();
+      if (!isLocalFile) {
+        fetch('/api/reference', {cache:'no-store'}).then(r => r.json()).then(info => {
           defaultLocation = info.location || defaultLocation;
           syncForm();
-        } catch {
-          // The search endpoint reads the project file anew on each submission.
-        }
-      }
-
-      el('form').addEventListener('submit', search);
-      el('pick').addEventListener('click', () => fileInput.click());
-      el('reset-file').addEventListener('click', () => { fileInput.value = ''; clearResult(); });
-      fileInput.addEventListener('change', clearResult);
-      input.addEventListener('input', clearResult);
-      el('summary-view').addEventListener('click', () => { allColumns = false; drawTable(); });
-      el('all-view').addEventListener('click', () => { allColumns = true; drawTable(); });
-      el('prev').addEventListener('click', () => { page--; drawTable(); });
-      el('next').addEventListener('click', () => { page++; drawTable(); });
-      el('source-options').hidden = isLocalFile;
-      syncForm();
-      if (!isLocalFile) {
-        displayReference();
+        }).catch(() => {});
         const pendingName = new URLSearchParams(location.hash.slice(1)).get('supplier');
         if (pendingName !== null) {
           history.replaceState(null, '', location.pathname);

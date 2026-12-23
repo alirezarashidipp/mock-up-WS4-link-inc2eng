@@ -13,9 +13,8 @@ ROOT = HERE.parent
 if __name__ == "__main__":
     sys.path.insert(0, str(ROOT))
 
-from app.finding.clean_incidents import clean_incidents
+from app.finding.clean_names import clean_name
 from app.finding.read_files import read_table
-from app.finding.replace_names import read_replacements, replace_incident_names
 from app.linking.decision import request_decision
 from app.linking.llm_connection import llm_connection
 from app.linking.read_instructions import read_definitions, read_prompt
@@ -99,17 +98,11 @@ def read_incidents(path, incident_ids, fields):
     if "standardised_supplier_name" not in fields:
         return incidents
 
-    missing = []
     for incident in incidents.values():
         supplier = incident.get("classified_supplier_name") or ""
         standardised = incident.get("standardised_supplier_name") or ""
         if supplier.strip() and not standardised.strip():
-            missing.append(incident)
-    if missing:
-        replacements = read_replacements(ROOT / "config/supplier_aliases.yml")
-        cleaned = clean_incidents(missing, "classified_supplier_name")
-        for incident, name in replace_incident_names(cleaned, replacements):
-            incident["standardised_supplier_name"] = name
+            incident["standardised_supplier_name"] = clean_name(supplier)
     return incidents
 
 
